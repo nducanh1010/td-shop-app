@@ -46,10 +46,26 @@
 
 ---
 
-## 4. Checklist kiểm tra nhanh khi Build
+## 4. Workflow kết hợp CRO với `/grill-me` và Design Taste / Hallmark
+
+Luồng áp dụng chuẩn trong quá trình phát triển:
+`product-marketing` + `site-architecture` + `cro` (ràng buộc luồng) -> **`/grill-me`** chốt spec -> code UI bằng **Design Taste / Hallmark** -> **`cro`** (audit) check lại PDP/Cart/Checkout trước khi ship.
+
+1. **Trong lúc chạy `/grill-me` (Trước khi code UI):**
+   - Đưa `cro` + `marketing-psychology` vào như yêu cầu chức năng & chuyển đổi: mỗi trang phục vụ 1 hành động chính, tối giản bước checkout (guest checkout, minh bạch phí ship sớm), bắt buộc có khối niềm tin đồ gia dụng (bảo hành, đổi trả, chính hãng, đánh giá) gần nút mua.
+   - **Phân vai:** **CRO** quyết định *cần gì và thứ tự ưu tiên nào để khách bấm mua*; **Design Taste / Hallmark** quyết định *hình thức, nhịp điệu và chất lượng thẩm mỹ UI*.
+2. **Ngay sau khi dựng xong PDP / Cart / Checkout (Trong lúc build):**
+   - Dùng `cro` + `copywriting` rà soát lại: sticky buy bar trên mobile, thông số kỹ thuật dễ quét, CTA/empty state/lỗi form rõ ràng, không phát sinh phí ẩn ở bước cuối.
+3. **Sau khi launch có traffic thật:**
+   - Dựa vào dữ liệu từ `analytics-tracking` (`view_item` -> `add_to_cart` -> `begin_checkout` -> `purchase`) để dùng `cro` + `ab-testing` xử lý đúng điểm rơi đơn.
+
+---
+
+## 5. Checklist kiểm tra nhanh khi Build
 
 - [ ] Đã chốt cấu trúc danh mục & URL thân thiện SEO (`site-architecture`)
 - [ ] Trang chi tiết sản phẩm có đủ: ảnh/video thực tế, thông số dễ đọc, bảo hành/đổi trả, đánh giá (`cro`, `marketing-psychology`)
 - [ ] Luồng giỏ hàng & checkout tối giản, minh bạch phí ship (`cro`)
 - [ ] Đã gắn đủ event `view_item` -> `add_to_cart` -> `begin_checkout` -> `purchase` (`analytics-tracking`)
 - [ ] Trang public đạt chuẩn meta tags, Product schema và Core Web Vitals (`seo-audit`)
+  
