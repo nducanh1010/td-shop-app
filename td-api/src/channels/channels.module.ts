@@ -16,6 +16,8 @@ import { ChannelTaxonomyCache } from './entities/channel-taxonomy-cache.entity';
 import { OAUTH_PROVIDER_PORT } from './oauth-provider.port';
 import { TokenCryptoService } from './token-crypto.service';
 
+const isRedisEnabled = process.env.REDIS_ENABLED === 'true';
+
 @Module({
   imports: [
     TypeOrmModule.forFeature([
@@ -25,13 +27,15 @@ import { TokenCryptoService } from './token-crypto.service';
       Product,
       ProductVariant,
     ]),
-    BullModule.registerQueue({ name: CHANNEL_SYNC_QUEUE }),
+    ...(isRedisEnabled
+      ? [BullModule.registerQueue({ name: CHANNEL_SYNC_QUEUE })]
+      : []),
   ],
   controllers: [ChannelsController],
   providers: [
     ChannelsService,
     ChannelSyncService,
-    ChannelSyncProcessor,
+    ...(isRedisEnabled ? [ChannelSyncProcessor] : []),
     TokenCryptoService,
     {
       provide: OAUTH_PROVIDER_PORT,

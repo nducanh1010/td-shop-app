@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import { Module } from '@nestjs/common';
 import { BullModule } from '@nestjs/bullmq';
 import { APP_GUARD } from '@nestjs/core';
@@ -24,16 +25,20 @@ import { ChannelsModule } from './channels/channels.module';
         limit: 100,
       },
     ]),
-    BullModule.forRootAsync({
-      useFactory: (configService: ConfigService) => ({
-        connection: {
-          host: configService.get<string>('REDIS_HOST', 'localhost'),
-          port: Number(configService.get<string>('REDIS_PORT', '6379')),
-          password: configService.get<string>('REDIS_PASSWORD') || undefined,
-        },
-      }),
-      inject: [ConfigService],
-    }),
+    ...(process.env.REDIS_ENABLED === 'true'
+      ? [
+          BullModule.forRootAsync({
+            useFactory: (configService: ConfigService) => ({
+              connection: {
+                host: configService.get<string>('REDIS_HOST', 'localhost'),
+                port: Number(configService.get<string>('REDIS_PORT', '6379')),
+                password: configService.get<string>('REDIS_PASSWORD') || undefined,
+              },
+            }),
+            inject: [ConfigService],
+          }),
+        ]
+      : []),
     TypeOrmModule.forRootAsync({
       useFactory: (configService: ConfigService) => {
         const nodeEnv = configService.get<string>('NODE_ENV', 'development');

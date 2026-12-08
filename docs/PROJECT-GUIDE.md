@@ -67,17 +67,18 @@ npm run build        # Build production + check TypeScript
 Xem đầy đủ mẫu tại [td-api/.env.example](../td-api/.env.example).
 
 ### Redis cho hàng đợi BullMQ (Sync Taxonomy, Import, Publish, Video)
-- **Chạy local nhanh bằng Docker:**
+- **Chạy local không cần Redis (mặc định):** Để `REDIS_ENABLED=false` trong `td-api/.env` — `td-api` sẽ chạy các tác vụ sync/import trực tiếp trong process mà không báo lỗi kết nối Redis.
+- **Bật BullMQ + Redis (Docker 0đ hoặc VPS):**
   ```bash
   docker run -d --name td-redis -p 6379:6379 redis:7-alpine
   ```
-- **Hoặc dùng Cloud miễn phí (Upstash / Redis Cloud):** điền vào `td-api/.env`:
+  Sau đó bật trong `td-api/.env`:
   ```env
+  REDIS_ENABLED=true
   REDIS_HOST=localhost
   REDIS_PORT=6379
   REDIS_PASSWORD=
   ```
-- *(Lưu ý: `npm run test:e2e` đã mock queue nên không cần bật Redis; nhưng khi chạy `td-api` thật bằng `npm run dev` thì cần Redis đang chạy).*
 
 ### OAuth Kênh & Mã hóa Token
 - `CHANNEL_TOKEN_ENCRYPTION_KEY`: Chuỗi bí mật 32+ ký tự để mã hóa AES-256-GCM cho OAuth token trong MySQL.

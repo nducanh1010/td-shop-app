@@ -1,5 +1,5 @@
 import { InjectQueue } from '@nestjs/bullmq';
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { Inject, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Queue } from 'bullmq';
 import { DataSource, Repository } from 'typeorm';
@@ -32,8 +32,9 @@ export class ChannelSyncService {
     private readonly tokenCrypto: TokenCryptoService,
     @Inject(CHANNEL_SYNC_PORT)
     private readonly syncPort: ChannelSyncPort,
+    @Optional()
     @InjectQueue(CHANNEL_SYNC_QUEUE)
-    private readonly syncQueue: Queue,
+    private readonly syncQueue?: Queue,
   ) {}
 
   private async getAccountOrThrow(accountId: number): Promise<ChannelAccount> {
@@ -46,6 +47,10 @@ export class ChannelSyncService {
 
   async enqueueTaxonomySync(accountId: number) {
     await this.getAccountOrThrow(accountId);
+    if (!this.syncQueue) {
+      const result = await this.syncTaxonomy(accountId);
+      return { queued: false, mode: 'in-process', ...result };
+    }
     const job = await this.syncQueue.add(
       'sync-taxonomy',
       { accountId },
@@ -61,6 +66,10 @@ export class ChannelSyncService {
 
   async enqueueLegacyImport(accountId: number) {
     await this.getAccountOrThrow(accountId);
+    if (!this.syncQueue) {
+      const result = await this.importLegacyListings(accountId);
+      return { queued: false, mode: 'in-process', ...result };
+    }
     const job = await this.syncQueue.add(
       'import-listings',
       { accountId },
