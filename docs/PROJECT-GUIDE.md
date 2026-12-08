@@ -62,6 +62,32 @@ npm run build        # Build production + check TypeScript
 
 ---
 
+## 3.5. Cấu hình Redis (BullMQ) & Kết nối Kênh (`td-api/.env`)
+
+Xem đầy đủ mẫu tại [td-api/.env.example](../td-api/.env.example).
+
+### Redis cho hàng đợi BullMQ (Sync Taxonomy, Import, Publish, Video)
+- **Chạy local nhanh bằng Docker:**
+  ```bash
+  docker run -d --name td-redis -p 6379:6379 redis:7-alpine
+  ```
+- **Hoặc dùng Cloud miễn phí (Upstash / Redis Cloud):** điền vào `td-api/.env`:
+  ```env
+  REDIS_HOST=localhost
+  REDIS_PORT=6379
+  REDIS_PASSWORD=
+  ```
+- *(Lưu ý: `npm run test:e2e` đã mock queue nên không cần bật Redis; nhưng khi chạy `td-api` thật bằng `npm run dev` thì cần Redis đang chạy).*
+
+### OAuth Kênh & Mã hóa Token
+- `CHANNEL_TOKEN_ENCRYPTION_KEY`: Chuỗi bí mật 32+ ký tự để mã hóa AES-256-GCM cho OAuth token trong MySQL.
+- **Shopee (`SHOPEE_MODE`):**
+  - `SHOPEE_MODE=mock`: Dùng để dev/test toàn bộ luồng khi shop chưa đạt chuẩn *Mall / Preferred Seller* để vào `open.shopee.com`.
+  - Khi có key thật (Sandbox hoặc Live): đổi `SHOPEE_MODE=sandbox` (hoặc `live`) và điền `SHOPEE_PARTNER_ID`, `SHOPEE_PARTNER_KEY`, `SHOPEE_API_BASE`.
+- **TikTok Shop & YouTube:** Điền `TIKTOK_APP_KEY`, `TIKTOK_APP_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` (hoặc dùng nút **"Gắn Token Sandbox"** trên `/channels` của `td-erp`).
+
+---
+
 ## 4. Bộ Skills đã cài & Khi nào sử dụng
 
 Toàn bộ skill nằm trong `.agents/skills/` (quản lý qua `skills-lock.json`):
@@ -84,10 +110,10 @@ Toàn bộ skill nằm trong `.agents/skills/` (quản lý qua `skills-lock.json
 | Ticket | Nội dung | Trạng thái |
 |---|---|---|
 | **01** | `td-api` NestJS v12 + Hardening + i18n & `td-erp` Next.js + `shadcn/ui` Auth Shell | **Hoàn thành** |
-| **02** | `CanonicalProduct` + `ProductVariant` + S3/R2 Upload + đồng bộ `td-web` | Sẵn sàng (Next) |
-| **03** | Multi-account OAuth & Auto Token Refresh (Shopee, TikTok, YouTube) | Sẵn sàng (sau 01) |
-| **04** | Redis + BullMQ Taxonomy Cache Sync & Import sản phẩm cũ | Chờ 02, 03 |
-| **05** | AI Chatbot Agent + `product-direction` Skill + `ProductContext` Store | Chờ 02, 04 |
+| **02** | `CanonicalProduct` + `ProductVariant` + S3/R2 Upload + đồng bộ `td-web` | **Hoàn thành** |
+| **03** | Multi-account OAuth & Auto Token Refresh (Shopee, TikTok, YouTube) | **Hoàn thành** |
+| **04** | Redis + BullMQ Taxonomy Cache Sync & Import sản phẩm cũ | **Hoàn thành** |
+| **05** | AI Chatbot Agent + `product-direction` Skill + `ProductContext` Store | Sẵn sàng (Next) |
 | **06** | Auto-Fill SDK Payloads + Preview & Publish (Shopee, TikTok) | Chờ 04, 05 |
 | **07** | Hyperframes Video Stream + R2 Approval + YouTube Publishing | Chờ 03, 05 |
 | **08** | Omnichannel Order & Revenue Analytics Snapshots | Chờ 03, 06 |

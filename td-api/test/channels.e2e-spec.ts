@@ -8,6 +8,7 @@ import jwt from 'jsonwebtoken';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import request from 'supertest';
 import { ChannelsController } from '../src/channels/channels.controller';
+import { ChannelSyncService } from '../src/channels/channel-sync.service';
 import { ChannelsService } from '../src/channels/channels.service';
 import {
   ChannelAccount,
@@ -139,6 +140,7 @@ describe('Channels OAuth & Token Refresh (e2e)', () => {
         },
         { provide: getRepositoryToken(ChannelAccount), useValue: mockAccountRepo },
         { provide: OAUTH_PROVIDER_PORT, useValue: mockOAuthProvider },
+        { provide: ChannelSyncService, useValue: {} },
       ],
     }).compile();
 

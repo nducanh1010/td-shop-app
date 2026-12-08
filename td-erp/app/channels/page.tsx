@@ -2,7 +2,9 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import {
+  DownloadIcon,
   ExternalLinkIcon,
+  FolderTreeIcon,
   Link2Icon,
   RefreshCwIcon,
   UnplugIcon,
@@ -41,12 +43,16 @@ import { ApiClientError } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import {
   ChannelAccount,
+  ChannelTaxonomyItem,
   ChannelType,
   createChannelOAuthUrl,
   disconnectChannelAccount,
   fetchChannelAccounts,
+  fetchChannelTaxonomy,
+  importChannelListings,
   refreshChannelAccount,
   submitChannelCallback,
+  syncChannelTaxonomy,
 } from "@/lib/channels-api";
 
 const SUPPORTED_CHANNELS: Array<{
@@ -80,6 +86,10 @@ export default function ChannelsPage() {
   const [accountName, setAccountName] = useState("");
   const [manualToken, setManualToken] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [taxonomyAccount, setTaxonomyAccount] = useState<ChannelAccount | null>(
+    null,
+  );
+  const [taxonomyItems, setTaxonomyItems] = useState<ChannelTaxonomyItem[]>([]);
 
   const loadAccounts = useCallback(async () => {
     if (!accessToken) return;
@@ -169,6 +179,35 @@ export default function ChannelsPage() {
     } catch (err) {
       const msg =
         err instanceof ApiClientError ? err.message : "Ngắt kết nối thất bại";
+      toast.error(msg);
+    }
+  }
+
+  async function handleSyncTaxonomy(account: ChannelAccount) {
+    if (!accessToken) return;
+    try {
+      const res = await syncChannelTaxonomy(accessToken, account.id);
+      toast.success(`Đã đồng bộ ${res.synced} mục danh mục/thuộc tính`);
+      const items = await fetchChannelTaxonomy(accessToken, account.id);
+      setTaxonomyItems(items);
+      setTaxonomyAccount(account);
+    } catch (err) {
+      const msg =
+        err instanceof ApiClientError ? err.message : "Đồng bộ danh mục thất bại";
+      toast.error(msg);
+    }
+  }
+
+  async function handleImportListings(account: ChannelAccount) {
+    if (!accessToken) return;
+    try {
+      const res = await importChannelListings(accessToken, account.id);
+      toast.success(
+        `Import xong: ${res.imported} mới, ${res.updated} cập nhật`,
+      );
+    } catch (err) {
+      const msg =
+        err instanceof ApiClientError ? err.message : "Import sản phẩm thất bại";
       toast.error(msg);
     }
   }
@@ -267,6 +306,22 @@ export default function ChannelsPage() {
                         <Button
                           size="sm"
                           variant="outline"
+                          title="Đồng bộ danh mục & thuộc tính"
+                          onClick={() => handleSyncTaxonomy(acc)}
+                        >
+                          <FolderTreeIcon />
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          title="Import sản phẩm cũ từ sàn"
+                          onClick={() => handleImportListings(acc)}
+                        >
+                          <DownloadIcon />
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
                           onClick={() => handleRefresh(acc.id)}
                         >
                           <RefreshCwIcon />
@@ -352,6 +407,47 @@ export default function ChannelsPage() {
               </Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={taxonomyAccount !== null}
+        onOpenChange={(open) => {
+          if (!open) setTaxonomyAccount(null);
+        }}
+      >
+        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>
+              Taxonomy Cache — {taxonomyAccount?.accountName}
+            </DialogTitle>
+            <DialogDescription>
+              Danh mục cấp cuối, thuộc tính bắt buộc và vận chuyển/kho đã lưu
+              trong DB.
+            </DialogDescription>
+          </DialogHeader>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Loại</TableHead>
+                <TableHead>ID</TableHead>
+                <TableHead>Tên</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {taxonomyItems.map((item) => (
+                <TableRow key={item.id}>
+                  <TableCell>
+                    <Badge variant="secondary">{item.itemType}</Badge>
+                  </TableCell>
+                  <TableCell className="font-mono text-xs">
+                    {item.externalId}
+                  </TableCell>
+                  <TableCell>{item.name}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         </DialogContent>
       </Dialog>
     </DashboardShell>

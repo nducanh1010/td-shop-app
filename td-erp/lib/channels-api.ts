@@ -73,3 +73,46 @@ export async function disconnectChannelAccount(
     token,
   });
 }
+
+export interface ChannelTaxonomyItem {
+  id: number;
+  channelAccountId: number;
+  channelType: ChannelType;
+  itemType: "category" | "attribute" | "logistic" | "warehouse";
+  externalId: string;
+  parentExternalId: string | null;
+  name: string;
+  isLeaf: boolean;
+  payload: Record<string, unknown> | null;
+  syncedAt: string;
+}
+
+export async function syncChannelTaxonomy(
+  token: string,
+  id: number,
+): Promise<{ synced: number }> {
+  return apiFetch<{ synced: number }>(`/channels/${id}/sync-taxonomy`, {
+    method: "POST",
+    token,
+  });
+}
+
+export async function importChannelListings(
+  token: string,
+  id: number,
+): Promise<{ imported: number; updated: number }> {
+  return apiFetch<{ imported: number; updated: number }>(
+    `/channels/${id}/import-listings`,
+    {
+      method: "POST",
+      token,
+    },
+  );
+}
+
+export async function fetchChannelTaxonomy(
+  token: string,
+  id: number,
+): Promise<ChannelTaxonomyItem[]> {
+  return apiFetch<ChannelTaxonomyItem[]>(`/channels/${id}/taxonomy`, { token });
+}
