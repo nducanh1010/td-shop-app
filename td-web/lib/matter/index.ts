@@ -135,11 +135,11 @@ export const manifestMatter = (
   const wheelA = Bodies.circle(-40, 20, 20);
   const wheelB = Bodies.circle(40, 20, 20);
   Events.on(engine, "collisionStart", (event) => {});
-  var stack = Composites.stack(20, 20, 10, 5, 0, 0, function (x, y) {
-    var sides = Math.round(Common.random(1, 8));
+  const stack = Composites.stack(20, 20, 10, 5, 0, 0, function (x: number, y: number) {
+    const sides = Math.round(Common.random(1, 8));
 
     // round the edges of some bodies
-    var chamfer = null;
+    let chamfer: { radius: number } | undefined = undefined;
     if (sides > 2 && Common.random() > 0.7) {
       chamfer = {
         radius: 10,

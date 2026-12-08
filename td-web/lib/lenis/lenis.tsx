@@ -1,5 +1,5 @@
 "use client";
-import ReactLenis, { useLenis } from "lenis/react";
+import ReactLenis, { LenisRef } from "lenis/react";
 import React, { useEffect, useRef } from "react";
 import Script from "next/script";
 export default function LenisProvider({
@@ -7,7 +7,7 @@ export default function LenisProvider({
 }: {
   children: React.ReactNode;
 }) {
-  const lenisRef = useRef<any>(null);
+  const lenisRef = useRef<LenisRef | null>(null);
   useEffect(() => {
     let rafId: number;
     function update(time: DOMHighResTimeStamp) {

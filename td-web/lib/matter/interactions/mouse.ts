@@ -22,7 +22,7 @@ export const createMouseDrag = (engine: Engine, render: Render) => {
 
   Composite.add(engine.world, mouseConstraint);
 
-  (render as any).mouse = mouse;
+  (render as unknown as { mouse?: typeof mouse }).mouse = mouse;
   Events.on(mouseConstraint, "enddrag", (event) => {
     for (const body of Composite.allBodies(engine.world)) {
       if (Math.abs(body.velocity.x) > 50) {

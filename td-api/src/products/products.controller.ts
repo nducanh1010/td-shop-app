@@ -1,29 +1,58 @@
 import {
-  Controller,
-  Get,
-  Post,
   Body,
-  Patch,
-  Param,
+  Controller,
   Delete,
+  Get,
+  Param,
   ParseIntPipe,
+  Patch,
+  Post,
+  Query,
 } from '@nestjs/common';
-import { ProductsService } from './products.service';
-import { CreateProductDto } from './dto/create-product.dto';
+import { ApiTags } from '@nestjs/swagger';
+import { Public, SkipCheckPermission } from 'src/decorator/customize';
+import { CreateProductDto, PresignUploadDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
+import { ProductsService } from './products.service';
 
+@ApiTags('Products')
 @Controller('products')
 export class ProductsController {
   constructor(private readonly productsService: ProductsService) {}
+
+  @Post('upload-url')
+  @SkipCheckPermission()
+  createUploadUrl(@Body() dto: PresignUploadDto) {
+    return this.productsService.createPresignedUploadUrl(dto);
+  }
 
   @Post()
   create(@Body() createProductDto: CreateProductDto) {
     return this.productsService.create(createProductDto);
   }
 
+  @Get('public')
+  @Public()
+  @SkipCheckPermission()
+  findPublic() {
+    return this.productsService.findPublic();
+  }
+
   @Get()
-  findAll() {
-    return this.productsService.findAll();
+  findAll(
+    @Query('search') search?: string,
+    @Query('publishToWeb') publishToWeb?: string,
+  ) {
+    const parsedPublish =
+      publishToWeb === 'true'
+        ? true
+        : publishToWeb === 'false'
+          ? false
+          : undefined;
+    return this.productsService.findAll({
+      search,
+      publishToWeb: parsedPublish,
+    });
   }
 
   @Get(':id')
