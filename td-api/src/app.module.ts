@@ -10,6 +10,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { RolesModule } from './roles/roles.module';
 import { PermissionsModule } from './permissions/permissions.module';
 import { ProductsModule } from './products/products.module';
+import { ChannelsModule } from './channels/channels.module';
 
 @Module({
   imports: [
@@ -50,6 +51,7 @@ import { ProductsModule } from './products/products.module';
     RolesModule,
     PermissionsModule,
     ProductsModule,
+    ChannelsModule,
   ],
   controllers: [AppController],
   providers: [
