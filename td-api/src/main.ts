@@ -5,6 +5,7 @@ import { ConfigService } from '@nestjs/config';
 import { ValidationPipe, VersioningType } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { TransformInterceptor } from './core/transform.interceptor';
+import { AllExceptionsFilter } from './core/http-exception.filter';
 import { JwtAuthGuard } from './auth/jwt-auth.guard';
 import cookieParser from 'cookie-parser';
 async function bootstrap() {
@@ -13,6 +14,7 @@ async function bootstrap() {
   const reflector = app.get(Reflector);
   app.useGlobalGuards(new JwtAuthGuard(reflector));
   app.useGlobalInterceptors(new TransformInterceptor(reflector));
+  app.useGlobalFilters(new AllExceptionsFilter());
   app.enableCors({
     origin: true, // cho phép nơi nào có thể kết nối tới
     methods: 'GET,HEAD,PUT,PATCH,POST,DELETE',
@@ -22,10 +24,13 @@ async function bootstrap() {
   });
   app.use(cookieParser());
   app.useGlobalPipes(
-    new ValidationPipe(
-      { whitelist: true }, // truyền thừa data sẽ auto loại bỏ Object[key] thừa
-    ),
+    new ValidationPipe({
+      whitelist: true, // truyền thừa data sẽ auto loại bỏ Object[key] thừa
+      transform: true,
+      transformOptions: { enableImplicitConversion: true },
+    }),
   );
+  app.enableShutdownHooks();
   // config versioning api  ( cho phép quản lý, thêm đuôi v1, v2 ... cho đối tượng khác nhau)
   app.setGlobalPrefix('api'); // config tiền tố trước link api
   app.enableVersioning({
