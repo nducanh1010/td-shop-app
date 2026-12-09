@@ -1,6 +1,7 @@
 import { Type } from 'class-transformer';
 import {
   IsArray,
+  IsBoolean,
   IsIn,
   IsInt,
   IsNotEmpty,
@@ -37,6 +38,15 @@ export class GenerateDraftDto {
   @IsOptional()
   @IsString()
   skillName?: string;
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  skills?: string[];
+
+  @IsOptional()
+  @IsBoolean()
+  enableVideo?: boolean;
 }
 
 export class ChatMessageDto {

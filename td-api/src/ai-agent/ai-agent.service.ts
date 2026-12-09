@@ -43,8 +43,10 @@ export class AiAgentService {
 
   async generateDraft(dto: GenerateDraftDto): Promise<{
     skill: string;
+    skillsApplied?: string[];
     linkResults: LinkIngestionResult[];
     output: ProductDirectionOutput;
+    videoScript?: Record<string, unknown> | null;
     savedToProductId: number | null;
   }> {
     const skillName = dto.skillName || 'product-direction';
@@ -79,10 +81,38 @@ export class AiAgentService {
       savedToProductId = product.id;
     }
 
+    const videoScript = dto.enableVideo
+      ? {
+          aspectRatio: '9:16',
+          hook: `Bạn đã thử ${output.productDraft.name} chưa?`,
+          scenes: [
+            {
+              index: 1,
+              durationSec: 3,
+              text:
+                output.productContext.usp[0] ||
+                `Giới thiệu ${output.productDraft.name}`,
+            },
+            {
+              index: 2,
+              durationSec: 6,
+              text: output.productDraft.description,
+            },
+            {
+              index: 3,
+              durationSec: 3,
+              text: `Đặt mua ${output.productDraft.name} ngay hôm nay!`,
+            },
+          ],
+        }
+      : null;
+
     return {
       skill: skill.name,
+      skillsApplied: dto.skills ?? [skill.name],
       linkResults,
       output,
+      videoScript,
       savedToProductId,
     };
   }

@@ -26,8 +26,15 @@ export interface ProductDirectionDraft {
   clarifyingQuestions?: string[];
 }
 
+export interface VideoScriptOutput {
+  aspectRatio: string;
+  hook: string;
+  scenes: Array<{ index: number; durationSec: number; text: string }>;
+}
+
 export interface GenerateDraftResponse {
   skill: string;
+  skillsApplied?: string[];
   linkResults: Array<{
     url: string;
     source: string;
@@ -35,7 +42,20 @@ export interface GenerateDraftResponse {
     message?: string;
   }>;
   output: ProductDirectionDraft;
+  videoScript?: VideoScriptOutput | null;
   savedToProductId: number | null;
+}
+
+export interface AiRecipe {
+  id: number;
+  name: string;
+  description: string | null;
+  nodes: Array<Record<string, unknown>>;
+  edges: Array<Record<string, unknown>>;
+  selectedSkills: string[];
+  enableVideo: boolean;
+  isDefault: boolean;
+  createdAt: string;
 }
 
 export function generateAiProductDraft(payload: {
@@ -43,10 +63,55 @@ export function generateAiProductDraft(payload: {
   prompt: string;
   images?: string[];
   urls?: string[];
+  skills?: string[];
+  enableVideo?: boolean;
 }): Promise<GenerateDraftResponse> {
   return apiFetch<GenerateDraftResponse>("/ai-agent/generate-draft", {
     method: "POST",
     body: JSON.stringify(payload),
+  });
+}
+
+export function fetchAiRecipes(): Promise<AiRecipe[]> {
+  return apiFetch<AiRecipe[]>("/ai-agent/recipes");
+}
+
+export function createAiRecipe(payload: {
+  name: string;
+  description?: string;
+  nodes: Array<Record<string, unknown>>;
+  edges: Array<Record<string, unknown>>;
+  selectedSkills: string[];
+  enableVideo: boolean;
+  isDefault?: boolean;
+}): Promise<AiRecipe> {
+  return apiFetch<AiRecipe>("/ai-agent/recipes", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updateAiRecipe(
+  id: number,
+  payload: Partial<{
+    name: string;
+    description: string;
+    nodes: Array<Record<string, unknown>>;
+    edges: Array<Record<string, unknown>>;
+    selectedSkills: string[];
+    enableVideo: boolean;
+    isDefault: boolean;
+  }>,
+): Promise<AiRecipe> {
+  return apiFetch<AiRecipe>(`/ai-agent/recipes/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function deleteAiRecipe(id: number) {
+  return apiFetch<{ deleted: boolean; id: number }>(`/ai-agent/recipes/${id}`, {
+    method: "DELETE",
   });
 }
 

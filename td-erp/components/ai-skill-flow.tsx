@@ -1,15 +1,20 @@
 "use client";
 
-import React, { useCallback, useMemo } from "react";
+import React, { useCallback, useRef } from "react";
 import {
+  addEdge,
   Background,
+  Connection,
   Controls,
   Edge,
   Handle,
   Node,
   NodeProps,
+  OnEdgesChange,
+  OnNodesChange,
   Position,
   ReactFlow,
+  ReactFlowInstance,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import {
@@ -17,6 +22,9 @@ import {
   CheckCircle2Icon,
   FilmIcon,
   FileInputIcon,
+  GripVerticalIcon,
+  InfoIcon,
+  Loader2Icon,
   SparklesIcon,
   StoreIcon,
 } from "lucide-react";
@@ -25,68 +33,122 @@ import { Badge } from "@/components/ui/badge";
 export type SkillNodeId =
   | "product-direction"
   | "shopee-tiktok-seo"
-  | "hyperframes-script";
+  | "hyperframes-script"
+  | "cro-marketing";
 
-interface SkillNodeData extends Record<string, unknown> {
+export type StepStatus = "idle" | "loading" | "done";
+
+export interface RecipeNodeData extends Record<string, unknown> {
   label: string;
   description: string;
-  kind: "input" | "skill" | "output";
+  kind: "input" | "info" | "scenario" | "skill" | "output";
   skillId?: SkillNodeId;
-  active?: boolean;
-  onToggle?: (skillId: SkillNodeId) => void;
+  stepStatus?: StepStatus;
+  enableVideo?: boolean;
+  previewText?: string;
+  onToggleVideo?: () => void;
 }
 
-function FlowCardNode({ data }: NodeProps<Node<SkillNodeData>>) {
-  const isSkill = data.kind === "skill" && data.skillId;
+export const PALETTE_SKILLS: Array<{
+  skillId: SkillNodeId;
+  label: string;
+  description: string;
+}> = [
+  {
+    skillId: "product-direction",
+    label: "product-direction",
+    description: "Phân tích USP, khách hàng mục tiêu & hooks",
+  },
+  {
+    skillId: "shopee-tiktok-seo",
+    label: "shopee-tiktok-seo",
+    description: "Tối ưu tên chuẩn SEO sàn & ngành hàng",
+  },
+  {
+    skillId: "hyperframes-script",
+    label: "hyperframes-script",
+    description: "Sinh kịch bản 3 cảnh cho video Shorts/Reels",
+  },
+  {
+    skillId: "cro-marketing",
+    label: "cro-marketing",
+    description: "Tối ưu tỷ lệ chuyển đổi & lời kêu gọi CTA",
+  },
+];
+
+function RecipeFlowNode({ data }: NodeProps<Node<RecipeNodeData>>) {
   const Icon =
     data.kind === "input"
       ? FileInputIcon
-      : data.kind === "output"
-        ? BotIcon
-        : data.skillId === "hyperframes-script"
-          ? FilmIcon
-          : data.skillId === "shopee-tiktok-seo"
+      : data.kind === "info"
+        ? InfoIcon
+        : data.kind === "output"
+          ? BotIcon
+          : data.kind === "scenario"
             ? StoreIcon
             : SparklesIcon;
 
+  const isLoading = data.stepStatus === "loading";
+  const isDone = data.stepStatus === "done";
+
   return (
     <div
-      onClick={() => {
-        if (isSkill && data.skillId && data.onToggle) {
-          data.onToggle(data.skillId);
-        }
-      }}
-      className={`w-56 rounded-lg border bg-card p-3 shadow-sm transition-all ${
-        isSkill ? "cursor-pointer hover:border-primary" : ""
-      } ${
-        data.active
-          ? "border-primary ring-2 ring-primary/20"
-          : "border-border opacity-80"
+      className={`w-60 rounded-lg border bg-card p-3 shadow-sm transition-all ${
+        isLoading
+          ? "border-primary ring-2 ring-primary/30"
+          : isDone
+            ? "border-emerald-500/70 ring-1 ring-emerald-500/20"
+            : "border-border"
       }`}
     >
       {data.kind !== "input" && (
         <Handle type="target" position={Position.Left} className="bg-primary!" />
       )}
+
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 text-xs font-semibold">
           <Icon className="size-3.5 text-primary" />
           <span>{data.label}</span>
         </div>
-        {isSkill && (
-          <Badge
-            variant={data.active ? "default" : "outline"}
-            className="text-[10px]"
-          >
-            {data.active ? "Đang bật" : "Tắt"}
+        {isLoading && (
+          <Badge variant="secondary" className="gap-1 text-[10px]">
+            <Loader2Icon className="size-2.5 animate-spin" />
+            Đang chạy
           </Badge>
         )}
-        {data.kind === "output" && (
-          <CheckCircle2Icon className="size-3.5 text-primary" />
+        {isDone && (
+          <Badge className="gap-1 bg-emerald-600 text-[10px]">
+            <CheckCircle2Icon className="size-2.5" />
+            Xong
+          </Badge>
         )}
       </div>
+
       <p className="mt-1.5 text-[11px] leading-snug text-muted-foreground">
-        {data.description}
+        {data.previewText || data.description}
       </p>
+
+      {data.kind === "scenario" && data.onToggleVideo && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            data.onToggleVideo?.();
+          }}
+          className={`mt-2 flex w-full items-center justify-between rounded border px-2 py-1 text-[11px] transition-colors ${
+            data.enableVideo
+              ? "border-primary bg-primary/10 font-medium text-primary"
+              : "border-border text-muted-foreground hover:bg-muted"
+          }`}
+        >
+          <span className="flex items-center gap-1">
+            <FilmIcon className="size-3" />
+            Enable Video Script
+          </span>
+          <span>{data.enableVideo ? "ON" : "OFF"}</span>
+        </button>
+      )}
+
       {data.kind !== "output" && (
         <Handle type="source" position={Position.Right} className="bg-primary!" />
       )}
@@ -95,150 +157,180 @@ function FlowCardNode({ data }: NodeProps<Node<SkillNodeData>>) {
 }
 
 const nodeTypes = {
-  flowCard: FlowCardNode,
+  recipeNode: RecipeFlowNode,
 };
 
-export function AiSkillFlow({
-  selectedSkills,
-  onToggleSkill,
-  hasDraft,
-}: {
-  selectedSkills: SkillNodeId[];
-  onToggleSkill: (skillId: SkillNodeId) => void;
-  hasDraft: boolean;
-}) {
-  const handleToggle = useCallback(
-    (skillId: SkillNodeId) => {
-      onToggleSkill(skillId);
-    },
-    [onToggleSkill],
-  );
-
-  const nodes = useMemo<Node<SkillNodeData>[]>(
-    () => [
+export function createDefaultRecipeGraph(enableVideo = false): {
+  nodes: Node<RecipeNodeData>[];
+  edges: Edge[];
+} {
+  return {
+    nodes: [
       {
-        id: "input",
-        type: "flowCard",
+        id: "node-input",
+        type: "recipeNode",
         position: { x: 20, y: 120 },
         data: {
-          label: "Nguồn đầu vào",
-          description: "Ảnh sản phẩm, link tham chiếu hoặc mô tả thô",
+          label: "1. Đầu vào",
+          description: "Copy hoặc dán link vào đây để tạo kịch bản",
           kind: "input",
-          active: true,
+          stepStatus: "idle",
         },
       },
       {
-        id: "skill-product-direction",
-        type: "flowCard",
-        position: { x: 290, y: 15 },
+        id: "node-info",
+        type: "recipeNode",
+        position: { x: 300, y: 120 },
         data: {
-          label: "product-direction",
-          description: "Định hướng khách hàng mục tiêu, USP, Hooks & CTA",
-          kind: "skill",
-          skillId: "product-direction",
-          active: selectedSkills.includes("product-direction"),
-          onToggle: handleToggle,
+          label: "2. Node Info",
+          description: "Trích xuất tên, mô tả & phân loại sản phẩm",
+          kind: "info",
+          stepStatus: "idle",
         },
       },
       {
-        id: "skill-shopee-tiktok-seo",
-        type: "flowCard",
-        position: { x: 290, y: 125 },
+        id: "node-scenario",
+        type: "recipeNode",
+        position: { x: 580, y: 120 },
         data: {
-          label: "shopee-tiktok-seo",
-          description: "Tối ưu tên chuẩn SEO sàn & gợi ý thuộc tính ngành hàng",
-          kind: "skill",
-          skillId: "shopee-tiktok-seo",
-          active: selectedSkills.includes("shopee-tiktok-seo"),
-          onToggle: handleToggle,
+          label: "3. Node Scenario",
+          description: "Chọn kịch bản đề xuất phù hợp + bật/tắt Video",
+          kind: "scenario",
+          stepStatus: "idle",
+          enableVideo,
         },
       },
       {
-        id: "skill-hyperframes-script",
-        type: "flowCard",
-        position: { x: 290, y: 235 },
+        id: "node-output",
+        type: "recipeNode",
+        position: { x: 860, y: 120 },
         data: {
-          label: "hyperframes-script",
-          description: "Sinh kịch bản 3 cảnh (9:16) cho YouTube Shorts & Reels",
-          kind: "skill",
-          skillId: "hyperframes-script",
-          active: selectedSkills.includes("hyperframes-script"),
-          onToggle: handleToggle,
-        },
-      },
-      {
-        id: "output",
-        type: "flowCard",
-        position: { x: 570, y: 120 },
-        data: {
-          label: hasDraft ? "ProductContext (Đã tạo)" : "ProductContext Store",
-          description:
-            "Tự động điền vào CanonicalProduct, Shopee/TikTok payload & Video",
+          label: "4. Output & Fill",
+          description: "Tạo ProductContext, kịch bản & điền vào Tạo sản phẩm",
           kind: "output",
-          active: hasDraft,
+          stepStatus: "idle",
         },
       },
     ],
-    [selectedSkills, handleToggle, hasDraft],
+    edges: [
+      { id: "e-1-2", source: "node-input", target: "node-info", animated: true },
+      {
+        id: "e-2-3",
+        source: "node-info",
+        target: "node-scenario",
+        animated: true,
+      },
+      {
+        id: "e-3-4",
+        source: "node-scenario",
+        target: "node-output",
+        animated: true,
+      },
+    ],
+  };
+}
+
+export function AiSkillFlow({
+  nodes,
+  edges,
+  onNodesChange,
+  onEdgesChange,
+  setEdges,
+  onDropSkillNode,
+}: {
+  nodes: Node<RecipeNodeData>[];
+  edges: Edge[];
+  onNodesChange: OnNodesChange<Node<RecipeNodeData>>;
+  onEdgesChange: OnEdgesChange<Edge>;
+  setEdges: React.Dispatch<React.SetStateAction<Edge[]>>;
+  onDropSkillNode: (
+    skill: (typeof PALETTE_SKILLS)[number],
+    position: { x: number; y: number },
+  ) => void;
+}) {
+  const rfInstance = useRef<ReactFlowInstance<Node<RecipeNodeData>, Edge> | null>(
+    null,
   );
 
-  const edges = useMemo<Edge[]>(() => {
-    const isDir = selectedSkills.includes("product-direction");
-    const isSeo = selectedSkills.includes("shopee-tiktok-seo");
-    const isVideo = selectedSkills.includes("hyperframes-script");
+  const onConnect = useCallback(
+    (connection: Connection) => {
+      setEdges((eds) => addEdge({ ...connection, animated: true }, eds));
+    },
+    [setEdges],
+  );
 
-    return [
-      {
-        id: "e-in-dir",
-        source: "input",
-        target: "skill-product-direction",
-        animated: isDir,
-      },
-      {
-        id: "e-in-seo",
-        source: "input",
-        target: "skill-shopee-tiktok-seo",
-        animated: isSeo,
-      },
-      {
-        id: "e-in-vid",
-        source: "input",
-        target: "skill-hyperframes-script",
-        animated: isVideo,
-      },
-      {
-        id: "e-dir-out",
-        source: "skill-product-direction",
-        target: "output",
-        animated: isDir,
-      },
-      {
-        id: "e-seo-out",
-        source: "skill-shopee-tiktok-seo",
-        target: "output",
-        animated: isSeo,
-      },
-      {
-        id: "e-vid-out",
-        source: "skill-hyperframes-script",
-        target: "output",
-        animated: isVideo,
-      },
-    ];
-  }, [selectedSkills]);
+  const onDragOver = useCallback((event: React.DragEvent) => {
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "move";
+  }, []);
+
+  const onDrop = useCallback(
+    (event: React.DragEvent) => {
+      event.preventDefault();
+      const raw = event.dataTransfer.getData("application/td-skill");
+      if (!raw || !rfInstance.current) return;
+      const skill = JSON.parse(raw) as (typeof PALETTE_SKILLS)[number];
+      const position = rfInstance.current.screenToFlowPosition({
+        x: event.clientX,
+        y: event.clientY,
+      });
+      onDropSkillNode(skill, position);
+    },
+    [onDropSkillNode],
+  );
 
   return (
-    <div className="h-[370px] w-full overflow-hidden rounded-lg border bg-muted/15">
-      <ReactFlow
-        nodes={nodes}
-        edges={edges}
-        nodeTypes={nodeTypes}
-        fitView
-        proOptions={{ hideAttribution: true }}
-      >
-        <Background gap={16} size={1} />
-        <Controls showInteractive={false} />
-      </ReactFlow>
+    <div className="grid gap-4 lg:grid-cols-4">
+      <div className="space-y-2 rounded-lg border bg-muted/20 p-3">
+        <div className="text-xs font-semibold uppercase text-muted-foreground">
+          Kéo thả Skill vào Canvas
+        </div>
+        <div className="space-y-2">
+          {PALETTE_SKILLS.map((skill) => (
+            <div
+              key={skill.skillId}
+              draggable
+              onDragStart={(e) => {
+                e.dataTransfer.setData(
+                  "application/td-skill",
+                  JSON.stringify(skill),
+                );
+                e.dataTransfer.effectAllowed = "move";
+              }}
+              className="flex cursor-grab items-start gap-2 rounded-md border bg-card p-2 text-xs shadow-xs transition-colors hover:border-primary active:cursor-grabbing"
+            >
+              <GripVerticalIcon className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
+              <div>
+                <div className="font-semibold">{skill.label}</div>
+                <div className="text-[11px] text-muted-foreground">
+                  {skill.description}
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="h-[400px] w-full overflow-hidden rounded-lg border bg-muted/15 lg:col-span-3">
+        <ReactFlow
+          nodes={nodes}
+          edges={edges}
+          onNodesChange={onNodesChange}
+          onEdgesChange={onEdgesChange}
+          onConnect={onConnect}
+          onInit={(instance) => {
+            rfInstance.current = instance;
+          }}
+          onDragOver={onDragOver}
+          onDrop={onDrop}
+          nodeTypes={nodeTypes}
+          fitView
+          proOptions={{ hideAttribution: true }}
+        >
+          <Background gap={16} size={1} />
+          <Controls showInteractive={false} />
+        </ReactFlow>
+      </div>
     </div>
   );
 }

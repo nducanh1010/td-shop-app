@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { BotIcon, SendIcon, SparklesIcon } from "lucide-react";
 import { toast } from "sonner";
+import useSWR from "swr";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
@@ -17,6 +18,7 @@ import {
 } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
 import {
+  fetchAiRecipes,
   generateAiProductDraft,
   ProductDirectionDraft,
   streamAiChat,
@@ -41,6 +43,15 @@ export function AiProductDrawer({
   >([]);
   const [streaming, setStreaming] = useState(false);
   const [lastDraft, setLastDraft] = useState<ProductDirectionDraft | null>(null);
+  const { data: recipes = [] } = useSWR("ai-recipes", fetchAiRecipes);
+  const [selectedRecipeId, setSelectedRecipeId] = useState<string>("");
+
+  useEffect(() => {
+    if (!selectedRecipeId && recipes.length > 0) {
+      const def = recipes.find((r) => r.isDefault) ?? recipes[0];
+      if (def) setSelectedRecipeId(String(def.id));
+    }
+  }, [recipes, selectedRecipeId]);
 
   function handleFileChange(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -60,11 +71,16 @@ export function AiProductDrawer({
     if (!prompt.trim()) return;
     setGenerating(true);
     try {
+      const activeRecipe = recipes.find(
+        (r) => String(r.id) === selectedRecipeId,
+      );
       const res = await generateAiProductDraft({
         productId,
         prompt: prompt.trim(),
         images: imageDataUrls.length ? imageDataUrls : undefined,
         urls: linkUrl.trim() ? [linkUrl.trim()] : undefined,
+        skills: activeRecipe?.selectedSkills,
+        enableVideo: activeRecipe?.enableVideo,
       });
 
       const blockedLink = res.linkResults.find(
@@ -145,6 +161,24 @@ export function AiProductDrawer({
         <div className="mt-4 flex flex-col gap-6 px-4 pb-6">
           <form onSubmit={handleGenerateDraft} className="flex flex-col gap-3">
             <FieldGroup>
+              <Field>
+                <FieldLabel htmlFor="ai-recipe-select">
+                  Recipe đã lưu (tùy chọn)
+                </FieldLabel>
+                <select
+                  id="ai-recipe-select"
+                  value={selectedRecipeId}
+                  onChange={(e) => setSelectedRecipeId(e.target.value)}
+                  className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm"
+                >
+                  <option value="">-- Mặc định (product-direction) --</option>
+                  {recipes.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.name} {r.isDefault ? "(Mặc định)" : ""}
+                    </option>
+                  ))}
+                </select>
+              </Field>
               <Field>
                 <FieldLabel htmlFor="ai-prompt">Mô tả ngắn / Tên sản phẩm</FieldLabel>
                 <Textarea
