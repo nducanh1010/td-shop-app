@@ -128,3 +128,16 @@ export function publishMediaToYoutube(
     },
   );
 }
+
+export function publishMediaToInstagram(
+  assetId: number,
+  payload: { accountId: number; caption?: string },
+) {
+  return apiFetch<{ queued: boolean; asset: MediaAsset }>(
+    `/media/assets/${assetId}/publish/instagram`,
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    },
+  );
+}

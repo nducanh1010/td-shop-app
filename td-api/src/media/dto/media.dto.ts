@@ -52,3 +52,15 @@ export class PublishYoutubeDto extends UpdateYoutubeMetadataDto {
   @Min(1)
   accountId: number;
 }
+
+export class PublishInstagramDto {
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  accountId: number;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(2200)
+  caption?: string;
+}

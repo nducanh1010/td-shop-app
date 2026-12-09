@@ -87,6 +87,28 @@ export class DefaultOAuthProvider implements OAuthProviderPort {
       return `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`;
     }
 
+    if (channelType === ChannelType.INSTAGRAM) {
+      if (this.configService.get<string>('META_MODE') === 'mock') {
+        const separator = redirectUri.includes('?') ? '&' : '?';
+        return `${redirectUri}${separator}code=mock-ig-code&shop_id=mock-ig-1&state=${encodeURIComponent(state)}`;
+      }
+      const appId = this.configService.get<string>('META_APP_ID');
+      if (!appId) {
+        throw new ServiceUnavailableException(
+          'META_APP_ID is required in .env (or set META_MODE=mock for local dev)',
+        );
+      }
+      const params = new URLSearchParams({
+        client_id: appId,
+        redirect_uri: redirectUri,
+        response_type: 'code',
+        scope:
+          'instagram_basic,instagram_content_publish,pages_show_list,pages_read_engagement',
+        state,
+      });
+      return `https://www.facebook.com/v21.0/dialog/oauth?${params.toString()}`;
+    }
+
     throw new ServiceUnavailableException(
       `OAuth flow for ${channelType} is not enabled yet`,
     );
@@ -151,6 +173,62 @@ export class DefaultOAuthProvider implements OAuthProviderPort {
         accessToken: json.access_token,
         refreshToken: json.refresh_token ?? null,
         expiresInSeconds: json.expires_in ?? 3600,
+      };
+    }
+
+    if (
+      channelType === ChannelType.INSTAGRAM &&
+      this.configService.get<string>('META_MODE') === 'mock'
+    ) {
+      const igUserId = externalAccountId || 'mock-ig-1';
+      return {
+        externalAccountId: igUserId,
+        accountName: `Instagram Reels Mock (${igUserId})`,
+        accessToken: `mock-ig-access-${code}`,
+        refreshToken: null,
+        expiresInSeconds: 60 * 24 * 3600,
+        metadata: { mode: 'mock', mediaType: 'REELS' },
+      };
+    }
+
+    if (channelType === ChannelType.INSTAGRAM) {
+      const appId = this.configService.get<string>('META_APP_ID');
+      const appSecret = this.configService.get<string>('META_APP_SECRET');
+      const redirectUri =
+        this.configService.get<string>('META_REDIRECT_URI') || '';
+
+      if (!appId || !appSecret) {
+        throw new ServiceUnavailableException(
+          'META_APP_ID and META_APP_SECRET are required in .env',
+        );
+      }
+
+      const tokenUrl = new URL(
+        'https://graph.facebook.com/v21.0/oauth/access_token',
+      );
+      tokenUrl.searchParams.set('client_id', appId);
+      tokenUrl.searchParams.set('client_secret', appSecret);
+      tokenUrl.searchParams.set('redirect_uri', redirectUri);
+      tokenUrl.searchParams.set('code', code);
+
+      const res = await fetch(tokenUrl.toString());
+      const json = (await res.json()) as {
+        access_token?: string;
+        expires_in?: number;
+        error?: { message?: string };
+      };
+      if (!res.ok || !json.access_token) {
+        throw new ServiceUnavailableException(
+          json.error?.message || 'Instagram OAuth token exchange failed',
+        );
+      }
+
+      return {
+        externalAccountId: externalAccountId || `ig-${Date.now()}`,
+        accountName: `Instagram Business (${externalAccountId || 'New'})`,
+        accessToken: json.access_token,
+        refreshToken: null,
+        expiresInSeconds: json.expires_in ?? 5184000,
       };
     }
 

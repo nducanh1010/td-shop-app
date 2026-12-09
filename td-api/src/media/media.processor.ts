@@ -9,8 +9,16 @@ export class MediaProcessor extends WorkerHost {
   }
 
   async process(
-    job: Job<{ mediaAssetId: number; accountId: number }>,
+    job: Job<{ mediaAssetId: number; accountId: number; caption?: string }>,
   ): Promise<void> {
+    if (job.name === 'publish-instagram') {
+      await this.mediaService.executeInstagramPublish(
+        job.data.mediaAssetId,
+        job.data.accountId,
+        job.data.caption,
+      );
+      return;
+    }
     await this.mediaService.executeYoutubePublish(
       job.data.mediaAssetId,
       job.data.accountId,

@@ -10,9 +10,11 @@ import { Queue } from 'bullmq';
 import { Repository } from 'typeorm';
 import { ChannelsService } from 'src/channels/channels.service';
 import { ChannelType } from 'src/channels/entities/channel-account.entity';
+import { InstagramPublisher } from 'src/channels/publishers/instagram.publisher';
 import { Product } from 'src/products/entities/product.entity';
 import { StorageService } from 'src/storage/storage.service';
 import {
+  PublishInstagramDto,
   PublishYoutubeDto,
   StartRenderDto,
   UpdateYoutubeMetadataDto,
@@ -33,6 +35,7 @@ export class MediaService {
     private readonly hyperframesService: HyperframesService,
     private readonly storageService: StorageService,
     private readonly youtubeAdapter: YouTubeAdapter,
+    private readonly instagramPublisher: InstagramPublisher,
     private readonly channelsService: ChannelsService,
     @Optional()
     @InjectQueue(YOUTUBE_PUBLISH_QUEUE)
@@ -212,6 +215,93 @@ export class MediaService {
       asset.status = MediaAssetStatus.FAILED;
       asset.errorMessage =
         err instanceof Error ? err.message : 'YouTube upload failed';
+      await this.mediaRepo.save(asset);
+      throw err;
+    }
+  }
+
+  async submitInstagramPublish(id: number, dto: PublishInstagramDto) {
+    const asset = await this.getAsset(id);
+    if (
+      asset.status !== MediaAssetStatus.READY &&
+      asset.status !== MediaAssetStatus.PUBLISHED
+    ) {
+      throw new BadRequestException(
+        `MediaAsset #${id} must be approved (ready) on R2 before publishing to Instagram Reels`,
+      );
+    }
+
+    if (this.youtubeQueue) {
+      await this.youtubeQueue.add('publish-instagram', {
+        mediaAssetId: asset.id,
+        accountId: dto.accountId,
+        caption: dto.caption,
+      });
+      return { queued: true, asset };
+    }
+
+    const published = await this.executeInstagramPublish(
+      asset.id,
+      dto.accountId,
+      dto.caption,
+    );
+    return { queued: false, asset: published };
+  }
+
+  async executeInstagramPublish(
+    mediaAssetId: number,
+    accountId: number,
+    captionOverride?: string,
+  ): Promise<MediaAsset> {
+    const asset = await this.getAsset(mediaAssetId);
+    const product = await this.productRepo.findOne({
+      where: { id: asset.productId },
+    });
+    if (!product) {
+      throw new NotFoundException(`Product #${asset.productId} not found`);
+    }
+
+    const account = await this.channelsService.getAccountEntity(accountId);
+    if (account.channelType !== ChannelType.INSTAGRAM) {
+      throw new BadRequestException(
+        `Account #${accountId} is not an Instagram channel account`,
+      );
+    }
+
+    try {
+      const accessToken =
+        await this.channelsService.ensureValidAccessToken(accountId);
+      const built = this.instagramPublisher.buildDraftPayload({
+        product,
+        account,
+        taxonomyItems: [],
+      });
+      const payload: Record<string, unknown> = {
+        ...built.draftPayload,
+        video_url: asset.r2PublicUrl || asset.externalPreviewUrl || '',
+        ...(captionOverride ? { caption: captionOverride } : {}),
+      };
+
+      const result = await this.instagramPublisher.publish({
+        account,
+        accessToken,
+        payload,
+        product,
+        remoteMediaIds: [],
+      });
+
+      asset.remoteVideoId = result.remoteItemId;
+      asset.remoteVideoUrl = String(
+        result.sanitizedResponse.permalink ??
+          `https://www.instagram.com/reel/${result.remoteItemId}/`,
+      );
+      asset.status = MediaAssetStatus.PUBLISHED;
+      asset.errorMessage = null;
+      return this.mediaRepo.save(asset);
+    } catch (err) {
+      asset.status = MediaAssetStatus.FAILED;
+      asset.errorMessage =
+        err instanceof Error ? err.message : 'Instagram Reels publish failed';
       await this.mediaRepo.save(asset);
       throw err;
     }

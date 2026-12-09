@@ -26,6 +26,7 @@ import { PublishController } from './publish/publish.controller';
 import { PublishProcessor } from './publish/publish.processor';
 import { PUBLISH_QUEUE, PublishService } from './publish/publish.service';
 import { CHANNEL_PUBLISHERS } from './publishers/channel-publisher.port';
+import { InstagramPublisher } from './publishers/instagram.publisher';
 import { ShopeePublisher } from './publishers/shopee.publisher';
 import { TikTokPublisher } from './publishers/tiktok.publisher';
 import { TokenCryptoService } from './token-crypto.service';
@@ -61,6 +62,7 @@ const isRedisEnabled = process.env.REDIS_ENABLED === 'true';
     AnalyticsService,
     ShopeePublisher,
     TikTokPublisher,
+    InstagramPublisher,
     ...(isRedisEnabled
       ? [ChannelSyncProcessor, PublishProcessor, AnalyticsProcessor]
       : []),
@@ -75,11 +77,12 @@ const isRedisEnabled = process.env.REDIS_ENABLED === 'true';
     },
     {
       provide: CHANNEL_PUBLISHERS,
-      useFactory: (shopee: ShopeePublisher, tiktok: TikTokPublisher) => [
-        shopee,
-        tiktok,
-      ],
-      inject: [ShopeePublisher, TikTokPublisher],
+      useFactory: (
+        shopee: ShopeePublisher,
+        tiktok: TikTokPublisher,
+        instagram: InstagramPublisher,
+      ) => [shopee, tiktok, instagram],
+      inject: [ShopeePublisher, TikTokPublisher, InstagramPublisher],
     },
   ],
   exports: [
@@ -87,6 +90,7 @@ const isRedisEnabled = process.env.REDIS_ENABLED === 'true';
     ChannelSyncService,
     PublishService,
     TokenCryptoService,
+    InstagramPublisher,
   ],
 })
 export class ChannelsModule {}

@@ -13,6 +13,7 @@ import {
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Observable } from 'rxjs';
 import {
+  PublishInstagramDto,
   PublishYoutubeDto,
   StartRenderDto,
   UpdateYoutubeMetadataDto,
@@ -75,5 +76,13 @@ export class MediaController {
     @Body() dto: PublishYoutubeDto,
   ) {
     return this.mediaService.submitYoutubePublish(id, dto);
+  }
+
+  @Post('assets/:id/publish/instagram')
+  publishInstagram(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: PublishInstagramDto,
+  ) {
+    return this.mediaService.submitInstagramPublish(id, dto);
   }
 }

@@ -122,4 +122,4 @@ Toàn bộ skill nằm trong `.agents/skills/` (quản lý qua `skills-lock.json
 | **06** | Auto-Fill SDK Payloads + Preview & Publish (Shopee, TikTok) | **Hoàn thành** |
 | **07** | Hyperframes Video Stream + R2 Approval + YouTube Publishing | **Hoàn thành** |
 | **08** | Omnichannel Order & Revenue Analytics Snapshots | **Hoàn thành** |
-| **09** | Instagram Reels Adapter (Post-MVP) | Sẵn sàng (Post-MVP) |
+| **09** | Instagram Reels Adapter (Post-MVP) | **Hoàn thành** |

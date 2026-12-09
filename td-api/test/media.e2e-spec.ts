@@ -17,6 +17,7 @@ import {
   ChannelAccountStatus,
   ChannelType,
 } from '../src/channels/entities/channel-account.entity';
+import { InstagramPublisher } from '../src/channels/publishers/instagram.publisher';
 import { AllExceptionsFilter } from '../src/core/http-exception.filter';
 import { TransformInterceptor } from '../src/core/transform.interceptor';
 import {
@@ -147,6 +148,7 @@ describe('Hyperframes Video Stream, R2 Approval & YouTube Publish (e2e)', () => 
         MediaService,
         HyperframesService,
         YouTubeAdapter,
+        InstagramPublisher,
         {
           provide: ConfigService,
           useValue: new ConfigService({

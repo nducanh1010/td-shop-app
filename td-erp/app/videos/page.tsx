@@ -34,6 +34,7 @@ import {
   approveMediaDraft,
   listMediaAssets,
   MediaAsset,
+  publishMediaToInstagram,
   publishMediaToYoutube,
   RenderProgressEvent,
   startHyperframesRender,
@@ -52,6 +53,10 @@ export default function VideosPage() {
 
   const youtubeAccounts = useMemo(
     () => accounts.filter((a) => a.channelType === "youtube"),
+    [accounts],
+  );
+  const instagramAccounts = useMemo(
+    () => accounts.filter((a) => a.channelType === "instagram"),
     [accounts],
   );
 
@@ -73,11 +78,18 @@ export default function VideosPage() {
   );
   const [approving, setApproving] = useState(false);
   const [publishing, setPublishing] = useState(false);
+  const [selectedInstagramAccountId, setSelectedInstagramAccountId] =
+    useState<string>("");
+  const [igCaption, setIgCaption] = useState<string>("");
+  const [publishingIg, setPublishingIg] = useState(false);
 
   function selectAsset(asset: MediaAsset) {
     setActiveAsset(asset);
     setYtTitle(asset.youtubeMetadata?.title ?? `${asset.title} #Shorts`);
     setYtDescription(asset.youtubeMetadata?.description ?? "");
+    setIgCaption(
+      asset.youtubeMetadata?.description || `${asset.title} #Reels #GiaDung`,
+    );
     setYtTags((asset.youtubeMetadata?.tags ?? []).join(", "));
     setYtPrivacy(asset.youtubeMetadata?.privacyStatus ?? "private");
   }
@@ -192,6 +204,37 @@ export default function VideosPage() {
       );
     } finally {
       setPublishing(false);
+    }
+  }
+
+  async function handlePublishInstagram() {
+    if (!activeAsset) return;
+    if (!selectedInstagramAccountId) {
+      toast.error("Vui lòng chọn tài khoản Instagram Business đã kết nối");
+      return;
+    }
+
+    setPublishingIg(true);
+    try {
+      const res = await publishMediaToInstagram(activeAsset.id, {
+        accountId: Number(selectedInstagramAccountId),
+        caption: igCaption.trim() || undefined,
+      });
+      selectAsset(res.asset);
+      await mutateAssets();
+      toast.success(
+        res.queued
+          ? "Đã đẩy video vào hàng đợi Instagram Reels BullMQ"
+          : "Đã đăng Instagram Reels thành công",
+      );
+    } catch (err) {
+      toast.error(
+        err instanceof ApiClientError
+          ? err.message
+          : "Đăng Instagram Reels thất bại",
+      );
+    } finally {
+      setPublishingIg(false);
     }
   }
 
@@ -492,6 +535,59 @@ export default function VideosPage() {
                   >
                     <VideoIcon className="mr-2 size-4" />
                     {publishing ? "Đang đăng..." : "Đăng lên YouTube"}
+                  </Button>
+                </div>
+
+                <div className="space-y-3 border-t pt-4">
+                  <div className="text-sm font-semibold">
+                    Đăng Instagram Reels (Meta Graph API)
+                  </div>
+                  <FieldGroup>
+                    <Field>
+                      <FieldLabel htmlFor="ig-account">
+                        Tài khoản Instagram Business
+                      </FieldLabel>
+                      <select
+                        id="ig-account"
+                        value={selectedInstagramAccountId}
+                        onChange={(e) =>
+                          setSelectedInstagramAccountId(e.target.value)
+                        }
+                        className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm"
+                      >
+                        <option value="">-- Chọn Instagram Reels --</option>
+                        {instagramAccounts.map((acc) => (
+                          <option key={acc.id} value={acc.id}>
+                            {acc.accountName} (#{acc.externalAccountId})
+                          </option>
+                        ))}
+                      </select>
+                    </Field>
+                    <Field>
+                      <FieldLabel htmlFor="ig-caption">
+                        Caption & Hashtags Reels
+                      </FieldLabel>
+                      <Textarea
+                        id="ig-caption"
+                        rows={2}
+                        value={igCaption}
+                        onChange={(e) => setIgCaption(e.target.value)}
+                      />
+                    </Field>
+                  </FieldGroup>
+                  <Button
+                    variant="secondary"
+                    onClick={handlePublishInstagram}
+                    disabled={
+                      publishingIg ||
+                      (activeAsset.status !== "ready" &&
+                        activeAsset.status !== "published")
+                    }
+                  >
+                    <FilmIcon className="mr-2 size-4" />
+                    {publishingIg
+                      ? "Đang đăng Reels..."
+                      : "Đăng Instagram Reels"}
                   </Button>
                 </div>
               </>
