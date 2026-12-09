@@ -6,9 +6,9 @@
 - 03: Multi-Account Channel OAuth & Token Refresh (Shopee, TikTok, YouTube)
 - 06: Auto-Fill SDK Payloads + Preview & Publish Pipeline (Shopee & TikTok)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] `channel_order_snapshots` table stores aggregated order counts, gross revenue, and sync timestamps per `channel_account`
-- [ ] Scheduled BullMQ worker syncs recent order/revenue snapshots from connected Shopee and TikTok accounts without hitting rate limits
-- [ ] `td-erp` Dashboard home page displays omnichannel KPI cards and filterable charts by date range and shop/platform
-- [ ] Unit tests with mocked order responses verify snapshot aggregation and idempotent upserts
+- [x] `channel_order_snapshots` table stores aggregated order counts, gross revenue, and sync timestamps per `channel_account`
+- [x] Scheduled BullMQ worker syncs recent order/revenue snapshots from connected Shopee and TikTok accounts without hitting rate limits
+- [x] `td-erp` Dashboard home page displays omnichannel KPI cards and filterable charts by date range and shop/platform
+- [x] Unit tests with mocked order responses verify snapshot aggregation and idempotent upserts

@@ -12,8 +12,15 @@ import { DefaultChannelSyncAdapter } from './default-channel-sync.adapter';
 import { DefaultOAuthProvider } from './default-oauth.provider';
 import { ChannelAccount } from './entities/channel-account.entity';
 import { ChannelListing } from './entities/channel-listing.entity';
+import { ChannelOrderSnapshot } from './entities/channel-order-snapshot.entity';
 import { ChannelTaxonomyCache } from './entities/channel-taxonomy-cache.entity';
 import { PublishJob } from './entities/publish-job.entity';
+import { AnalyticsController } from './analytics/analytics.controller';
+import { AnalyticsProcessor } from './analytics/analytics.processor';
+import {
+  ANALYTICS_SYNC_QUEUE,
+  AnalyticsService,
+} from './analytics/analytics.service';
 import { OAUTH_PROVIDER_PORT } from './oauth-provider.port';
 import { PublishController } from './publish/publish.controller';
 import { PublishProcessor } from './publish/publish.processor';
@@ -29,6 +36,7 @@ const isRedisEnabled = process.env.REDIS_ENABLED === 'true';
   imports: [
     TypeOrmModule.forFeature([
       ChannelAccount,
+      ChannelOrderSnapshot,
       ChannelTaxonomyCache,
       ChannelListing,
       PublishJob,
@@ -40,18 +48,22 @@ const isRedisEnabled = process.env.REDIS_ENABLED === 'true';
           BullModule.registerQueue(
             { name: CHANNEL_SYNC_QUEUE },
             { name: PUBLISH_QUEUE },
+            { name: ANALYTICS_SYNC_QUEUE },
           ),
         ]
       : []),
   ],
-  controllers: [ChannelsController, PublishController],
+  controllers: [ChannelsController, PublishController, AnalyticsController],
   providers: [
     ChannelsService,
     ChannelSyncService,
     PublishService,
+    AnalyticsService,
     ShopeePublisher,
     TikTokPublisher,
-    ...(isRedisEnabled ? [ChannelSyncProcessor, PublishProcessor] : []),
+    ...(isRedisEnabled
+      ? [ChannelSyncProcessor, PublishProcessor, AnalyticsProcessor]
+      : []),
     TokenCryptoService,
     {
       provide: OAUTH_PROVIDER_PORT,
