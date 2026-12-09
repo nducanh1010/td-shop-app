@@ -87,6 +87,10 @@ Xem đầy đủ mẫu tại [td-api/.env.example](../td-api/.env.example).
   - Khi có key thật (Sandbox hoặc Live): đổi `SHOPEE_MODE=sandbox` (hoặc `live`) và điền `SHOPEE_PARTNER_ID`, `SHOPEE_PARTNER_KEY`, `SHOPEE_API_BASE`.
 - **TikTok Shop & YouTube:** Điền `TIKTOK_APP_KEY`, `TIKTOK_APP_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` (hoặc dùng nút **"Gắn Token Sandbox"** trên `/channels` của `td-erp`).
 
+### AI Agent (`AI_PROVIDER=gemini` hoặc `omniroute`)
+- **Dùng Gemini trực tiếp:** `AI_PROVIDER=gemini`, điền `GEMINI_API_KEY` (lấy từ Google AI Studio) và `GEMINI_MODEL=gemini-2.5-flash`.
+- **Dùng qua OmniRoute (OpenAI-compatible gateway):** `AI_PROVIDER=omniroute`, điền `OMNIROUTE_BASE_URL` (mặc định `http://localhost:20128/v1`), `OMNIROUTE_API_KEY`, và `OMNIROUTE_MODEL`.
+
 ---
 
 ## 4. Bộ Skills đã cài & Khi nào sử dụng
@@ -114,8 +118,8 @@ Toàn bộ skill nằm trong `.agents/skills/` (quản lý qua `skills-lock.json
 | **02** | `CanonicalProduct` + `ProductVariant` + S3/R2 Upload + đồng bộ `td-web` | **Hoàn thành** |
 | **03** | Multi-account OAuth & Auto Token Refresh (Shopee, TikTok, YouTube) | **Hoàn thành** |
 | **04** | Redis + BullMQ Taxonomy Cache Sync & Import sản phẩm cũ | **Hoàn thành** |
-| **05** | AI Chatbot Agent + `product-direction` Skill + `ProductContext` Store | Sẵn sàng (Next) |
-| **06** | Auto-Fill SDK Payloads + Preview & Publish (Shopee, TikTok) | Chờ 04, 05 |
+| **05** | AI Chatbot Agent + `product-direction` Skill + `ProductContext` Store | **Hoàn thành** |
+| **06** | Auto-Fill SDK Payloads + Preview & Publish (Shopee, TikTok) | Sẵn sàng (Next) |
 | **07** | Hyperframes Video Stream + R2 Approval + YouTube Publishing | Chờ 03, 05 |
 | **08** | Omnichannel Order & Revenue Analytics Snapshots | Chờ 03, 06 |
 | **09** | Instagram Reels Adapter (Post-MVP) | Chờ 03, 07 |

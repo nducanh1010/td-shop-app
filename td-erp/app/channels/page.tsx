@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useMemo, useState } from "react";
+import { ColumnDef } from "@tanstack/react-table";
 import {
   DownloadIcon,
   ExternalLinkIcon,
@@ -10,7 +11,9 @@ import {
   UnplugIcon,
 } from "lucide-react";
 import { toast } from "sonner";
+import useSWR from "swr";
 import { DashboardShell } from "@/components/dashboard-shell";
+import { DataTable } from "@/components/data-table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -31,16 +34,7 @@ import {
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { ApiClientError } from "@/lib/api";
-import { useAuth } from "@/lib/auth-context";
 import {
   ChannelAccount,
   ChannelTaxonomyItem,
@@ -78,9 +72,10 @@ const SUPPORTED_CHANNELS: Array<{
 ];
 
 export default function ChannelsPage() {
-  const { accessToken } = useAuth();
-  const [accounts, setAccounts] = useState<ChannelAccount[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { data: accounts = [], isLoading, mutate } = useSWR(
+    "channels",
+    fetchChannelAccounts,
+  );
   const [dialogChannel, setDialogChannel] = useState<ChannelType | null>(null);
   const [externalId, setExternalId] = useState("");
   const [accountName, setAccountName] = useState("");
@@ -91,36 +86,10 @@ export default function ChannelsPage() {
   );
   const [taxonomyItems, setTaxonomyItems] = useState<ChannelTaxonomyItem[]>([]);
 
-  const loadAccounts = useCallback(async () => {
-    if (!accessToken) return;
-    setLoading(true);
-    try {
-      const data = await fetchChannelAccounts(accessToken);
-      setAccounts(data);
-    } catch (err) {
-      const msg =
-        err instanceof ApiClientError
-          ? err.message
-          : "Không thể tải danh sách kênh kết nối";
-      toast.error(msg);
-    } finally {
-      setLoading(false);
-    }
-  }, [accessToken]);
-
-  useEffect(() => {
-    void loadAccounts();
-  }, [loadAccounts]);
-
   async function handleStartOAuth(channelType: ChannelType) {
-    if (!accessToken) return;
     try {
       const redirectUri = `${window.location.origin}/channels/callback?channel=${channelType}`;
-      const { authUrl } = await createChannelOAuthUrl(
-        accessToken,
-        channelType,
-        redirectUri,
-      );
+      const { authUrl } = await createChannelOAuthUrl(channelType, redirectUri);
       window.open(authUrl, "_blank", "noopener,noreferrer");
     } catch (err) {
       const msg =
@@ -133,10 +102,10 @@ export default function ChannelsPage() {
 
   async function handleSandboxConnect(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!accessToken || !dialogChannel) return;
+    if (!dialogChannel) return;
     setSubmitting(true);
     try {
-      await submitChannelCallback(accessToken, dialogChannel, {
+      await submitChannelCallback(dialogChannel, {
         externalAccountId: externalId.trim(),
         accountName: accountName.trim(),
         accessToken: manualToken.trim(),
@@ -147,7 +116,7 @@ export default function ChannelsPage() {
       setExternalId("");
       setAccountName("");
       setManualToken("");
-      await loadAccounts();
+      await mutate();
     } catch (err) {
       const msg =
         err instanceof ApiClientError ? err.message : "Kết nối thất bại";
@@ -158,11 +127,10 @@ export default function ChannelsPage() {
   }
 
   async function handleRefresh(id: number) {
-    if (!accessToken) return;
     try {
-      await refreshChannelAccount(accessToken, id);
+      await refreshChannelAccount(id);
       toast.success("Đã làm mới token");
-      await loadAccounts();
+      await mutate();
     } catch (err) {
       const msg =
         err instanceof ApiClientError ? err.message : "Làm mới token thất bại";
@@ -171,11 +139,10 @@ export default function ChannelsPage() {
   }
 
   async function handleDisconnect(id: number) {
-    if (!accessToken) return;
     try {
-      await disconnectChannelAccount(accessToken, id);
+      await disconnectChannelAccount(id);
       toast.success("Đã ngắt kết nối tài khoản");
-      await loadAccounts();
+      await mutate();
     } catch (err) {
       const msg =
         err instanceof ApiClientError ? err.message : "Ngắt kết nối thất bại";
@@ -184,11 +151,10 @@ export default function ChannelsPage() {
   }
 
   async function handleSyncTaxonomy(account: ChannelAccount) {
-    if (!accessToken) return;
     try {
-      const res = await syncChannelTaxonomy(accessToken, account.id);
+      const res = await syncChannelTaxonomy(account.id);
       toast.success(`Đã đồng bộ ${res.synced} mục danh mục/thuộc tính`);
-      const items = await fetchChannelTaxonomy(accessToken, account.id);
+      const items = await fetchChannelTaxonomy(account.id);
       setTaxonomyItems(items);
       setTaxonomyAccount(account);
     } catch (err) {
@@ -199,9 +165,8 @@ export default function ChannelsPage() {
   }
 
   async function handleImportListings(account: ChannelAccount) {
-    if (!accessToken) return;
     try {
-      const res = await importChannelListings(accessToken, account.id);
+      const res = await importChannelListings(account.id);
       toast.success(
         `Import xong: ${res.imported} mới, ${res.updated} cập nhật`,
       );
@@ -211,6 +176,120 @@ export default function ChannelsPage() {
       toast.error(msg);
     }
   }
+
+  const accountColumns = useMemo<ColumnDef<ChannelAccount, unknown>[]>(
+    () => [
+      {
+        accessorKey: "channelType",
+        header: "Nền tảng",
+        cell: ({ row }) => (
+          <span className="font-medium uppercase">
+            {row.original.channelType}
+          </span>
+        ),
+      },
+      { accessorKey: "accountName", header: "Tên shop / kênh" },
+      {
+        accessorKey: "externalAccountId",
+        header: "External ID",
+        cell: ({ row }) => (
+          <span className="font-mono text-xs">
+            {row.original.externalAccountId}
+          </span>
+        ),
+      },
+      {
+        accessorKey: "status",
+        header: "Trạng thái",
+        cell: ({ row }) => (
+          <Badge
+            variant={
+              row.original.status === "connected"
+                ? "default"
+                : row.original.status === "expired"
+                  ? "destructive"
+                  : "secondary"
+            }
+          >
+            {row.original.status}
+          </Badge>
+        ),
+      },
+      {
+        accessorKey: "accessTokenExpiresAt",
+        header: "Hết hạn token",
+        cell: ({ row }) => (
+          <span className="text-xs text-muted-foreground">
+            {row.original.accessTokenExpiresAt
+              ? new Date(row.original.accessTokenExpiresAt).toLocaleString(
+                  "vi-VN",
+                )
+              : "—"}
+          </span>
+        ),
+      },
+      {
+        id: "actions",
+        header: () => <div className="text-right">Thao tác</div>,
+        cell: ({ row }) => (
+          <div className="flex justify-end gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              title="Đồng bộ danh mục & thuộc tính"
+              onClick={() => handleSyncTaxonomy(row.original)}
+            >
+              <FolderTreeIcon />
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              title="Import sản phẩm cũ từ sàn"
+              onClick={() => handleImportListings(row.original)}
+            >
+              <DownloadIcon />
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => handleRefresh(row.original.id)}
+            >
+              <RefreshCwIcon />
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => handleDisconnect(row.original.id)}
+            >
+              <UnplugIcon />
+            </Button>
+          </div>
+        ),
+      },
+    ],
+    [],
+  );
+
+  const taxonomyColumns = useMemo<ColumnDef<ChannelTaxonomyItem, unknown>[]>(
+    () => [
+      {
+        accessorKey: "itemType",
+        header: "Loại",
+        cell: ({ row }) => (
+          <Badge variant="secondary">{row.original.itemType}</Badge>
+        ),
+      },
+      {
+        accessorKey: "externalId",
+        header: "ID",
+        cell: ({ row }) => (
+          <span className="font-mono text-xs">{row.original.externalId}</span>
+        ),
+      },
+      { accessorKey: "name", header: "Tên" },
+    ],
+    [],
+  );
 
   return (
     <DashboardShell title="Kết nối kênh bán hàng (Multi-Account OAuth)">
@@ -250,95 +329,17 @@ export default function ChannelsPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {loading ? (
+          {isLoading ? (
             <div className="flex flex-col gap-2">
               <Skeleton className="h-10 w-full" />
               <Skeleton className="h-10 w-full" />
             </div>
-          ) : accounts.length === 0 ? (
-            <p className="py-6 text-center text-sm text-muted-foreground">
-              Chưa có shop/kênh nào được kết nối.
-            </p>
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Nền tảng</TableHead>
-                  <TableHead>Tên shop / kênh</TableHead>
-                  <TableHead>External ID</TableHead>
-                  <TableHead>Trạng thái</TableHead>
-                  <TableHead>Hết hạn token</TableHead>
-                  <TableHead className="text-right">Thao tác</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {accounts.map((acc) => (
-                  <TableRow key={acc.id}>
-                    <TableCell className="font-medium uppercase">
-                      {acc.channelType}
-                    </TableCell>
-                    <TableCell>{acc.accountName}</TableCell>
-                    <TableCell className="font-mono text-xs">
-                      {acc.externalAccountId}
-                    </TableCell>
-                    <TableCell>
-                      <Badge
-                        variant={
-                          acc.status === "connected"
-                            ? "default"
-                            : acc.status === "expired"
-                              ? "destructive"
-                              : "secondary"
-                        }
-                      >
-                        {acc.status}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-xs text-muted-foreground">
-                      {acc.accessTokenExpiresAt
-                        ? new Date(acc.accessTokenExpiresAt).toLocaleString(
-                            "vi-VN",
-                          )
-                        : "—"}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <div className="flex justify-end gap-2">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          title="Đồng bộ danh mục & thuộc tính"
-                          onClick={() => handleSyncTaxonomy(acc)}
-                        >
-                          <FolderTreeIcon />
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          title="Import sản phẩm cũ từ sàn"
-                          onClick={() => handleImportListings(acc)}
-                        >
-                          <DownloadIcon />
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => handleRefresh(acc.id)}
-                        >
-                          <RefreshCwIcon />
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => handleDisconnect(acc.id)}
-                        >
-                          <UnplugIcon />
-                        </Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+            <DataTable
+              columns={accountColumns}
+              data={accounts}
+              emptyText="Chưa có shop/kênh nào được kết nối."
+            />
           )}
         </CardContent>
       </Card>
@@ -426,28 +427,7 @@ export default function ChannelsPage() {
               trong DB.
             </DialogDescription>
           </DialogHeader>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Loại</TableHead>
-                <TableHead>ID</TableHead>
-                <TableHead>Tên</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {taxonomyItems.map((item) => (
-                <TableRow key={item.id}>
-                  <TableCell>
-                    <Badge variant="secondary">{item.itemType}</Badge>
-                  </TableCell>
-                  <TableCell className="font-mono text-xs">
-                    {item.externalId}
-                  </TableCell>
-                  <TableCell>{item.name}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+          <DataTable columns={taxonomyColumns} data={taxonomyItems} />
         </DialogContent>
       </Dialog>
     </DashboardShell>

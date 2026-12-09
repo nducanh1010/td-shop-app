@@ -30,7 +30,7 @@ Rebuild `td-erp` in Next.js App Router + `shadcn/ui` (consistent with `td-web`) 
 ## Implementation Decisions
 
 ### Architecture & Tech Stack
-- **Monorepo Layout:** Delete the legacy Nuxt `td-erp` directly (no backup branch/tag) and replace it in place with Next.js App Router + `shadcn/ui` + Tailwind CSS (matching `td-web`). Keep `td-api` (NestJS + TypeORM + MySQL) as the single backend, upgrading NestJS packages to the latest stable version while preserving existing Auth, Users, Roles, and Permissions modules.
+- **Monorepo Layout:** Delete the legacy Nuxt `td-erp` directly (no backup branch/tag) and replace it in place with Next.js App Router + `shadcn/ui` + Tailwind CSS + `swr` + `@tanstack/react-table` + `next-themes` (following the Apple Design Token System in `DESIGN.md`). Client API requests use a centralized native `fetch` interceptor with automatic `Bearer` injection, `Accept-Language: vi` default, and single-flight `401 -> /auth/refresh -> retry`. Keep `td-api` (NestJS v12 + TypeORM + MySQL) as the single backend, preserving existing Auth, Users, Roles, and Permissions modules.
 - **Core Refactoring of `td-api` (`/nestjs-best-practices`):**
   - Replace the empty `products` scaffold with full domain entities, DTOs, and repository-backed services.
   - Add a global `HttpExceptionFilter` to normalize internal and external SDK errors.
@@ -55,7 +55,7 @@ Rebuild `td-erp` in Next.js App Router + `shadcn/ui` (consistent with `td-web`) 
   - Redis + BullMQ in `td-api` for video uploads, Shopee Media Space uploads, channel publishing, and scheduled taxonomy/order syncs.
 
 ### AI Chatbot Agent & Skill Runtime
-- **Embedded `ai-agent` Module in `td-api`:** Uses Vercel AI SDK with paid Gemini (Vision + Structured Output + streaming SSE to `td-erp`), abstracted behind a provider interface so free/alternative models can also load skills.
+- **Embedded `ai-agent` Module in `td-api`:** Uses Vercel AI SDK behind `LlmProviderPort`, supporting **direct Gemini (`AI_PROVIDER=gemini`)** and **OmniRoute OpenAI-compatible gateway (`AI_PROVIDER=omniroute`, configurable `OMNIROUTE_BASE_URL`, `OMNIROUTE_API_KEY`, `OMNIROUTE_MODEL`)** for Vision, Structured Output, and SSE streaming to `td-erp`.
 - **Model-Agnostic Skill Wrapper:** Reads standard `SKILL.md` files from the agent skills directory without modifying upstream files, injecting system tools (`fetch_public_url`, `fetch_own_channel_item`, `lookup_channel_taxonomy`, `save_product_context`, `fill_channel_payload`, `trigger_hyperframes_render`).
 - **Simplified MVP Workflow:** Focused 2-step flow using `product-direction` to establish `ProductContext`, which directly feeds both channel payload filling and Hyperframes video prompts.
 - **Hyperframes Streaming Policy:** Progress chunks stream via SSE/Redis only (zero per-chunk MySQL writes). Completed renders persist as `MediaAsset` (`status = 'draft'`). User approval downloads/copies the final video to Cloudflare R2 (`status = 'ready'`).

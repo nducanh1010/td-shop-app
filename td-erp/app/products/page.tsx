@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useMemo, useState } from "react";
+import { ColumnDef } from "@tanstack/react-table";
 import {
   PencilIcon,
   PlusIcon,
@@ -9,7 +10,10 @@ import {
   UploadIcon,
 } from "lucide-react";
 import { toast } from "sonner";
+import useSWR from "swr";
+import { AiProductDrawer } from "@/components/ai-product-drawer";
 import { DashboardShell } from "@/components/dashboard-shell";
+import { DataTable } from "@/components/data-table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -31,17 +35,9 @@ import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
+import { ProductDirectionDraft } from "@/lib/ai-agent-api";
 import { ApiClientError } from "@/lib/api";
-import { useAuth } from "@/lib/auth-context";
 import {
   createProduct,
   deleteProduct,
@@ -60,10 +56,13 @@ const EMPTY_VARIANT: ProductVariant = {
 };
 
 export default function ProductsPage() {
-  const { accessToken } = useAuth();
-  const [products, setProducts] = useState<Product[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState("");
+  const [searchInput, setSearchInput] = useState("");
+  const [activeSearch, setActiveSearch] = useState("");
+  const { data: products = [], isLoading, mutate } = useSWR(
+    ["products", activeSearch],
+    ([, q]) => fetchProducts(q),
+  );
+
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
@@ -78,33 +77,12 @@ export default function ProductsPage() {
   const [heightCm, setHeightCm] = useState(10);
   const [publishToWeb, setPublishToWeb] = useState(false);
   const [images, setImages] = useState<string[]>([]);
+  const [productContext, setProductContext] = useState<
+    Record<string, unknown> | undefined
+  >(undefined);
   const [variants, setVariants] = useState<ProductVariant[]>([
     { ...EMPTY_VARIANT },
   ]);
-
-  const loadProducts = useCallback(
-    async (query?: string) => {
-      if (!accessToken) return;
-      setLoading(true);
-      try {
-        const list = await fetchProducts(accessToken, query);
-        setProducts(list);
-      } catch (err) {
-        const msg =
-          err instanceof ApiClientError
-            ? err.message
-            : "Không thể tải danh sách sản phẩm";
-        toast.error(msg);
-      } finally {
-        setLoading(false);
-      }
-    },
-    [accessToken],
-  );
-
-  useEffect(() => {
-    void loadProducts();
-  }, [loadProducts]);
 
   function openCreateDialog() {
     setEditingId(null);
@@ -117,6 +95,7 @@ export default function ProductsPage() {
     setHeightCm(10);
     setPublishToWeb(false);
     setImages([]);
+    setProductContext(undefined);
     setVariants([{ ...EMPTY_VARIANT }]);
     setDialogOpen(true);
   }
@@ -148,16 +127,14 @@ export default function ProductsPage() {
 
   async function handleImageUpload(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
-    if (!file || !accessToken) return;
+    if (!file) return;
     setUploading(true);
     try {
-      const publicUrl = await uploadFileToStorage(accessToken, file);
+      const publicUrl = await uploadFileToStorage(file);
       setImages((prev) => [...prev, publicUrl]);
       toast.success("Đã tải ảnh lên storage");
     } catch (err) {
-      const msg =
-        err instanceof Error ? err.message : "Tải ảnh thất bại";
-      toast.error(msg);
+      toast.error(err instanceof Error ? err.message : "Tải ảnh thất bại");
     } finally {
       setUploading(false);
       event.target.value = "";
@@ -166,7 +143,6 @@ export default function ProductsPage() {
 
   async function handleSave(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!accessToken) return;
     setSaving(true);
     try {
       const payload = {
@@ -179,6 +155,7 @@ export default function ProductsPage() {
         lengthCm: Number(lengthCm),
         widthCm: Number(widthCm),
         heightCm: Number(heightCm),
+        productContext,
         publishToWeb,
         variants: variants.map((v) => ({
           sku: v.sku.trim(),
@@ -189,14 +166,14 @@ export default function ProductsPage() {
       };
 
       if (editingId) {
-        await updateProduct(accessToken, editingId, payload);
+        await updateProduct(editingId, payload);
         toast.success("Đã cập nhật sản phẩm");
       } else {
-        await createProduct(accessToken, payload);
+        await createProduct(payload);
         toast.success("Đã tạo sản phẩm mới");
       }
       setDialogOpen(false);
-      await loadProducts(search);
+      await mutate();
     } catch (err) {
       const msg =
         err instanceof ApiClientError ? err.message : "Lưu sản phẩm thất bại";
@@ -207,11 +184,10 @@ export default function ProductsPage() {
   }
 
   async function handleDelete(id: number) {
-    if (!accessToken) return;
     try {
-      await deleteProduct(accessToken, id);
+      await deleteProduct(id);
       toast.success("Đã xóa sản phẩm");
-      await loadProducts(search);
+      await mutate();
     } catch (err) {
       const msg =
         err instanceof ApiClientError ? err.message : "Xóa sản phẩm thất bại";
@@ -231,20 +207,85 @@ export default function ProductsPage() {
     );
   }
 
+  const columns = useMemo<ColumnDef<Product, unknown>[]>(
+    () => [
+      {
+        accessorKey: "name",
+        header: "Sản phẩm",
+        cell: ({ row }) => (
+          <div className="flex flex-col">
+            <span className="font-medium">{row.original.name}</span>
+            {row.original.brandName ? (
+              <span className="text-xs text-muted-foreground">
+                {row.original.brandName}
+              </span>
+            ) : null}
+          </div>
+        ),
+      },
+      {
+        id: "variants",
+        header: "Biến thể (SKU)",
+        cell: ({ row }) => row.original.variants?.length ?? 0,
+      },
+      {
+        id: "stock",
+        header: "Tổng tồn",
+        cell: ({ row }) =>
+          (row.original.variants ?? []).reduce(
+            (acc, v) => acc + Number(v.stock || 0),
+            0,
+          ),
+      },
+      {
+        accessorKey: "publishToWeb",
+        header: "td-web",
+        cell: ({ row }) => (
+          <Badge variant={row.original.publishToWeb ? "default" : "secondary"}>
+            {row.original.publishToWeb ? "Hiển thị" : "Ẩn"}
+          </Badge>
+        ),
+      },
+      {
+        id: "actions",
+        header: () => <div className="text-right">Thao tác</div>,
+        cell: ({ row }) => (
+          <div className="flex justify-end gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => openEditDialog(row.original)}
+            >
+              <PencilIcon />
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => handleDelete(row.original.id)}
+            >
+              <Trash2Icon />
+            </Button>
+          </div>
+        ),
+      },
+    ],
+    [],
+  );
+
   return (
     <DashboardShell title="Sản phẩm gốc (Canonical Catalog)">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            void loadProducts(search);
+            setActiveSearch(searchInput);
           }}
           className="flex items-center gap-2"
         >
           <Input
             placeholder="Tìm tên, hãng, SKU..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
             className="w-64"
           />
           <Button type="submit" variant="outline">
@@ -267,78 +308,17 @@ export default function ProductsPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {loading ? (
+          {isLoading ? (
             <div className="flex flex-col gap-2">
               <Skeleton className="h-10 w-full" />
               <Skeleton className="h-10 w-full" />
             </div>
-          ) : products.length === 0 ? (
-            <p className="py-6 text-center text-sm text-muted-foreground">
-              Chưa có sản phẩm nào. Nhấn &quot;Thêm sản phẩm&quot; để tạo mới.
-            </p>
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Sản phẩm</TableHead>
-                  <TableHead>Biến thể (SKU)</TableHead>
-                  <TableHead>Tổng tồn</TableHead>
-                  <TableHead>td-web</TableHead>
-                  <TableHead className="text-right">Thao tác</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {products.map((product) => {
-                  const totalStock = (product.variants ?? []).reduce(
-                    (acc, v) => acc + Number(v.stock || 0),
-                    0,
-                  );
-                  return (
-                    <TableRow key={product.id}>
-                      <TableCell>
-                        <div className="flex flex-col">
-                          <span className="font-medium">{product.name}</span>
-                          {product.brandName ? (
-                            <span className="text-xs text-muted-foreground">
-                              {product.brandName}
-                            </span>
-                          ) : null}
-                        </div>
-                      </TableCell>
-                      <TableCell>{product.variants?.length ?? 0}</TableCell>
-                      <TableCell>{totalStock}</TableCell>
-                      <TableCell>
-                        <Badge
-                          variant={
-                            product.publishToWeb ? "default" : "secondary"
-                          }
-                        >
-                          {product.publishToWeb ? "Hiển thị" : "Ẩn"}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex justify-end gap-2">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => openEditDialog(product)}
-                          >
-                            <PencilIcon />
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => handleDelete(product.id)}
-                          >
-                            <Trash2Icon />
-                          </Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
+            <DataTable
+              columns={columns}
+              data={products}
+              emptyText='Chưa có sản phẩm nào. Nhấn "Thêm sản phẩm" để tạo mới.'
+            />
           )}
         </CardContent>
       </Card>
@@ -346,9 +326,27 @@ export default function ProductsPage() {
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
-            <DialogTitle>
-              {editingId ? "Chỉnh sửa sản phẩm" : "Tạo sản phẩm mới"}
-            </DialogTitle>
+            <div className="flex items-center justify-between gap-2 pr-6">
+              <DialogTitle>
+                {editingId ? "Chỉnh sửa sản phẩm" : "Tạo sản phẩm mới"}
+              </DialogTitle>
+              <AiProductDrawer
+                productId={editingId ?? undefined}
+                onApplyDraft={(draft: ProductDirectionDraft) => {
+                  setName(draft.productDraft.name);
+                  if (draft.productDraft.brandName) {
+                    setBrandName(draft.productDraft.brandName);
+                  }
+                  setDescription(draft.productDraft.description);
+                  setWeightKg(draft.productDraft.weightKg);
+                  setLengthCm(draft.productDraft.lengthCm);
+                  setWidthCm(draft.productDraft.widthCm);
+                  setHeightCm(draft.productDraft.heightCm);
+                  setVariants(draft.productDraft.variants);
+                  setProductContext(draft.productContext);
+                }}
+              />
+            </div>
             <DialogDescription>
               Nhập thông tin chuẩn để đồng bộ sang td-web và các sàn TMĐT.
             </DialogDescription>

@@ -36,6 +36,7 @@ export interface CreateProductInput {
   lengthCm: number;
   widthCm: number;
   heightCm: number;
+  productContext?: Record<string, unknown>;
   publishToWeb: boolean;
   variants: ProductVariant[];
 }
@@ -47,75 +48,54 @@ export interface PresignedUploadResult {
   expiresIn: number;
 }
 
-export async function fetchProducts(
-  token: string,
-  search?: string,
-): Promise<Product[]> {
+export function fetchProducts(search?: string): Promise<Product[]> {
   const qs = search?.trim()
     ? `?search=${encodeURIComponent(search.trim())}`
     : "";
-  return apiFetch<Product[]>(`/products${qs}`, { token });
+  return apiFetch<Product[]>(`/products${qs}`);
 }
 
-export async function createProduct(
-  token: string,
-  payload: CreateProductInput,
-): Promise<Product> {
+export function createProduct(payload: CreateProductInput): Promise<Product> {
   return apiFetch<Product>("/products", {
     method: "POST",
-    token,
     body: JSON.stringify(payload),
   });
 }
 
-export async function updateProduct(
-  token: string,
+export function updateProduct(
   id: number,
   payload: Partial<CreateProductInput>,
 ): Promise<Product> {
   return apiFetch<Product>(`/products/${id}`, {
     method: "PATCH",
-    token,
     body: JSON.stringify(payload),
   });
 }
 
-export async function deleteProduct(
-  token: string,
+export function deleteProduct(
   id: number,
 ): Promise<{ deleted: boolean; id: number }> {
   return apiFetch<{ deleted: boolean; id: number }>(`/products/${id}`, {
     method: "DELETE",
-    token,
   });
 }
 
-export async function requestPresignedUploadUrl(
-  token: string,
-  fileName: string,
-  contentType: string,
-): Promise<PresignedUploadResult> {
-  return apiFetch<PresignedUploadResult>("/products/upload-url", {
-    method: "POST",
-    token,
-    body: JSON.stringify({ fileName, contentType, folder: "products" }),
-  });
-}
-
-export async function uploadFileToStorage(
-  token: string,
-  file: File,
-): Promise<string> {
-  const presigned = await requestPresignedUploadUrl(
-    token,
-    file.name,
-    file.type || "application/octet-stream",
+export async function uploadFileToStorage(file: File): Promise<string> {
+  const presigned = await apiFetch<PresignedUploadResult>(
+    "/products/upload-url",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        fileName: file.name,
+        contentType: file.type || "application/octet-stream",
+        folder: "products",
+      }),
+    },
   );
+
   const res = await fetch(presigned.uploadUrl, {
     method: "PUT",
-    headers: {
-      "Content-Type": file.type || "application/octet-stream",
-    },
+    headers: { "Content-Type": file.type || "application/octet-stream" },
     body: file,
   });
   if (!res.ok) {

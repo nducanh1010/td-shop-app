@@ -5,13 +5,11 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { DashboardShell } from "@/components/dashboard-shell";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { useAuth } from "@/lib/auth-context";
 import { ChannelType, submitChannelCallback } from "@/lib/channels-api";
 
 function OAuthCallbackHandler() {
   const router = useRouter();
   const params = useSearchParams();
-  const { accessToken } = useAuth();
   const [statusText, setStatusText] = useState("Đang xử lý kết nối OAuth...");
 
   useEffect(() => {
@@ -19,17 +17,15 @@ function OAuthCallbackHandler() {
     const code = params.get("code");
     const shopId = params.get("shop_id") || undefined;
 
-    if (!accessToken || !code) {
-      if (!code) {
-        setStatusText("Thiếu mã authorization code từ nhà cung cấp.");
-      }
+    if (!code) {
+      setStatusText("Thiếu mã authorization code từ nhà cung cấp.");
       return;
     }
 
     let cancelled = false;
     async function exchange() {
       try {
-        await submitChannelCallback(accessToken!, channel, {
+        await submitChannelCallback(channel, {
           code: code!,
           externalAccountId: shopId,
         });
@@ -50,7 +46,7 @@ function OAuthCallbackHandler() {
     return () => {
       cancelled = true;
     };
-  }, [accessToken, params, router]);
+  }, [params, router]);
 
   return (
     <Card className="max-w-md">

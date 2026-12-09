@@ -13,6 +13,7 @@ import { RolesModule } from './roles/roles.module';
 import { PermissionsModule } from './permissions/permissions.module';
 import { ProductsModule } from './products/products.module';
 import { ChannelsModule } from './channels/channels.module';
+import { AiAgentModule } from './ai-agent/ai-agent.module';
 
 @Module({
   imports: [
@@ -68,6 +69,7 @@ import { ChannelsModule } from './channels/channels.module';
     PermissionsModule,
     ProductsModule,
     ChannelsModule,
+    AiAgentModule,
   ],
   controllers: [AppController],
   providers: [
