@@ -65,6 +65,28 @@ export class StorageService {
     };
   }
 
+  private createClient(cfg: ReturnType<StorageService['getS3Config']>) {
+    return new S3Client({
+      region: cfg.region,
+      endpoint: cfg.endpoint,
+      credentials: {
+        accessKeyId: cfg.accessKeyId,
+        secretAccessKey: cfg.secretAccessKey,
+      },
+      forcePathStyle:
+        cfg.endpoint.includes('localhost') || cfg.endpoint.includes('127.0.0.1'),
+    });
+  }
+
+  private buildPublicUrl(
+    cfg: ReturnType<StorageService['getS3Config']>,
+    key: string,
+  ): string {
+    return cfg.publicUrlBase
+      ? `${cfg.publicUrlBase}/${key}`
+      : `${cfg.endpoint}/${cfg.bucket}/${key}`;
+  }
+
   async createPresignedUploadUrl(params: {
     fileName: string;
     contentType: string;
@@ -82,15 +104,7 @@ export class StorageService {
     const key = `${folder}/${Date.now()}-${randomUUID()}${ext}`;
     const expiresIn = 300;
 
-    const client = new S3Client({
-      region: cfg.region,
-      endpoint: cfg.endpoint,
-      credentials: {
-        accessKeyId: cfg.accessKeyId,
-        secretAccessKey: cfg.secretAccessKey,
-      },
-      forcePathStyle: cfg.endpoint.includes('localhost') || cfg.endpoint.includes('127.0.0.1'),
-    });
+    const client = this.createClient(cfg);
 
     const command = new PutObjectCommand({
       Bucket: cfg.bucket,
@@ -99,10 +113,51 @@ export class StorageService {
     });
 
     const uploadUrl = await getSignedUrl(client, command, { expiresIn });
-    const publicUrl = cfg.publicUrlBase
-      ? `${cfg.publicUrlBase}/${key}`
-      : `${cfg.endpoint}/${cfg.bucket}/${key}`;
+    const publicUrl = this.buildPublicUrl(cfg, key);
 
     return { uploadUrl, key, publicUrl, expiresIn };
+  }
+
+  async uploadBuffer(params: {
+    fileName: string;
+    buffer: Buffer;
+    contentType: string;
+    folder?: string;
+  }): Promise<{ key: string; publicUrl: string }> {
+    if (!ALLOWED_CONTENT_TYPES.has(params.contentType)) {
+      throw new BadRequestException(
+        `Unsupported content type: ${params.contentType}`,
+      );
+    }
+
+    const ext = path.extname(params.fileName).toLowerCase() || '.mp4';
+    const folder = (params.folder || 'videos').replace(/[^a-zA-Z0-9_-]/g, '');
+    const key = `${folder}/${Date.now()}-${randomUUID()}${ext}`;
+
+    if (this.configService.get<string>('STORAGE_MODE') === 'mock') {
+      const base =
+        this.configService.get<string>('R2_PUBLIC_URL') ||
+        'https://r2-mock.td-shop.local';
+      return {
+        key,
+        publicUrl: `${base.replace(/\/+$/, '')}/${key}`,
+      };
+    }
+
+    const cfg = this.getS3Config();
+    const client = this.createClient(cfg);
+    await client.send(
+      new PutObjectCommand({
+        Bucket: cfg.bucket,
+        Key: key,
+        Body: params.buffer,
+        ContentType: params.contentType,
+      }),
+    );
+
+    return {
+      key,
+      publicUrl: this.buildPublicUrl(cfg, key),
+    };
   }
 }

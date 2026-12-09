@@ -120,6 +120,6 @@ Toàn bộ skill nằm trong `.agents/skills/` (quản lý qua `skills-lock.json
 | **04** | Redis + BullMQ Taxonomy Cache Sync & Import sản phẩm cũ | **Hoàn thành** |
 | **05** | AI Chatbot Agent + `product-direction` Skill + `ProductContext` Store | **Hoàn thành** |
 | **06** | Auto-Fill SDK Payloads + Preview & Publish (Shopee, TikTok) | **Hoàn thành** |
-| **07** | Hyperframes Video Stream + R2 Approval + YouTube Publishing | Sẵn sàng (Next) |
-| **08** | Omnichannel Order & Revenue Analytics Snapshots | Chờ 03, 06 |
+| **07** | Hyperframes Video Stream + R2 Approval + YouTube Publishing | **Hoàn thành** |
+| **08** | Omnichannel Order & Revenue Analytics Snapshots | Sẵn sàng (Next) |
 | **09** | Instagram Reels Adapter (Post-MVP) | Chờ 03, 07 |

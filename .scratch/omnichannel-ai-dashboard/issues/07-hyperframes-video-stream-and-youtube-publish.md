@@ -6,10 +6,10 @@
 - 03: Multi-Account Channel OAuth & Token Refresh (Shopee, TikTok, YouTube)
 - 05: AI Chatbot Agent + `product-direction` Skill + Context Store
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] `media_assets` table tracks `status` (`draft` | `ready` | `published`), `external_preview_url`, `expires_at`, `r2_key`, and `prompt_context`
-- [ ] Hyperframes render job streams progress via SSE/Redis only and persists a `draft` `MediaAsset` only upon completion
-- [ ] Operator can preview generated video drafts in `td-erp`; approving a draft stores the finalized MP4 in Cloudflare R2 and transitions status to `ready`
-- [ ] `YouTubeAdapter` auto-fills video title, description, tags, and Shorts metadata from `ProductContext`, shows Preview & Confirm UI, and uploads asynchronously via BullMQ
-- [ ] Unit/integration tests verify `MediaAsset` state transitions, R2 promotion on approval, and YouTube payload mapping with mocked `googleapis`
+- [x] `media_assets` table tracks `status` (`draft` | `ready` | `published`), `external_preview_url`, `expires_at`, `r2_key`, and `prompt_context`
+- [x] Hyperframes render job streams progress via SSE/Redis only and persists a `draft` `MediaAsset` only upon completion
+- [x] Operator can preview generated video drafts in `td-erp`; approving a draft stores the finalized MP4 in Cloudflare R2 and transitions status to `ready`
+- [x] `YouTubeAdapter` auto-fills video title, description, tags, and Shorts metadata from `ProductContext`, shows Preview & Confirm UI, and uploads asynchronously via BullMQ
+- [x] Unit/integration tests verify `MediaAsset` state transitions, R2 promotion on approval, and YouTube payload mapping with mocked `googleapis`

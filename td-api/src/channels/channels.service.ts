@@ -239,6 +239,28 @@ export class ChannelsService implements OnModuleInit, OnModuleDestroy {
     return { refreshed, failed };
   }
 
+  async getAccountEntity(id: number): Promise<ChannelAccount> {
+    const account = await this.accountRepo.findOne({ where: { id } });
+    if (!account) {
+      throw new NotFoundException(`Channel account #${id} not found`);
+    }
+    return account;
+  }
+
+  async ensureValidAccessToken(id: number): Promise<string> {
+    const account = await this.getAccountEntity(id);
+    if (
+      account.accessTokenExpiresAt &&
+      account.accessTokenExpiresAt.getTime() < Date.now() + 60_000 &&
+      account.encryptedRefreshToken
+    ) {
+      await this.refreshAccount(id);
+      const refreshed = await this.getAccountEntity(id);
+      return this.tokenCrypto.decrypt(refreshed.encryptedAccessToken);
+    }
+    return this.tokenCrypto.decrypt(account.encryptedAccessToken);
+  }
+
   async disconnect(id: number): Promise<ChannelAccountPublicDto> {
     const account = await this.accountRepo.findOne({ where: { id } });
     if (!account) {

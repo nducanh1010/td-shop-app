@@ -14,6 +14,7 @@ import { PermissionsModule } from './permissions/permissions.module';
 import { ProductsModule } from './products/products.module';
 import { ChannelsModule } from './channels/channels.module';
 import { AiAgentModule } from './ai-agent/ai-agent.module';
+import { MediaModule } from './media/media.module';
 
 @Module({
   imports: [
@@ -70,6 +71,7 @@ import { AiAgentModule } from './ai-agent/ai-agent.module';
     ProductsModule,
     ChannelsModule,
     AiAgentModule,
+    MediaModule,
   ],
   controllers: [AppController],
   providers: [
