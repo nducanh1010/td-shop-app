@@ -13,7 +13,14 @@ import { DefaultOAuthProvider } from './default-oauth.provider';
 import { ChannelAccount } from './entities/channel-account.entity';
 import { ChannelListing } from './entities/channel-listing.entity';
 import { ChannelTaxonomyCache } from './entities/channel-taxonomy-cache.entity';
+import { PublishJob } from './entities/publish-job.entity';
 import { OAUTH_PROVIDER_PORT } from './oauth-provider.port';
+import { PublishController } from './publish/publish.controller';
+import { PublishProcessor } from './publish/publish.processor';
+import { PUBLISH_QUEUE, PublishService } from './publish/publish.service';
+import { CHANNEL_PUBLISHERS } from './publishers/channel-publisher.port';
+import { ShopeePublisher } from './publishers/shopee.publisher';
+import { TikTokPublisher } from './publishers/tiktok.publisher';
 import { TokenCryptoService } from './token-crypto.service';
 
 const isRedisEnabled = process.env.REDIS_ENABLED === 'true';
@@ -24,18 +31,27 @@ const isRedisEnabled = process.env.REDIS_ENABLED === 'true';
       ChannelAccount,
       ChannelTaxonomyCache,
       ChannelListing,
+      PublishJob,
       Product,
       ProductVariant,
     ]),
     ...(isRedisEnabled
-      ? [BullModule.registerQueue({ name: CHANNEL_SYNC_QUEUE })]
+      ? [
+          BullModule.registerQueue(
+            { name: CHANNEL_SYNC_QUEUE },
+            { name: PUBLISH_QUEUE },
+          ),
+        ]
       : []),
   ],
-  controllers: [ChannelsController],
+  controllers: [ChannelsController, PublishController],
   providers: [
     ChannelsService,
     ChannelSyncService,
-    ...(isRedisEnabled ? [ChannelSyncProcessor] : []),
+    PublishService,
+    ShopeePublisher,
+    TikTokPublisher,
+    ...(isRedisEnabled ? [ChannelSyncProcessor, PublishProcessor] : []),
     TokenCryptoService,
     {
       provide: OAUTH_PROVIDER_PORT,
@@ -45,7 +61,20 @@ const isRedisEnabled = process.env.REDIS_ENABLED === 'true';
       provide: CHANNEL_SYNC_PORT,
       useClass: DefaultChannelSyncAdapter,
     },
+    {
+      provide: CHANNEL_PUBLISHERS,
+      useFactory: (shopee: ShopeePublisher, tiktok: TikTokPublisher) => [
+        shopee,
+        tiktok,
+      ],
+      inject: [ShopeePublisher, TikTokPublisher],
+    },
   ],
-  exports: [ChannelsService, ChannelSyncService, TokenCryptoService],
+  exports: [
+    ChannelsService,
+    ChannelSyncService,
+    PublishService,
+    TokenCryptoService,
+  ],
 })
 export class ChannelsModule {}

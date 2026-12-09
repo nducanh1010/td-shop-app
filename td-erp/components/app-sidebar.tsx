@@ -10,6 +10,7 @@ import {
   Link2Icon,
   LogOutIcon,
   PackageIcon,
+  SendIcon,
   StoreIcon,
   VideoIcon,
 } from "lucide-react";
@@ -62,6 +63,12 @@ const NAV_GROUPS = [
         href: "/channels",
         icon: Link2Icon,
         badge: "T03",
+      },
+      {
+        title: "Đăng đa kênh",
+        href: "/publish",
+        icon: SendIcon,
+        badge: "T06",
       },
     ],
   },
